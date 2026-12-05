@@ -30,18 +30,21 @@ export function Login({ onChangeRole }: { onChangeRole: (role: Role) => void }) 
   return <div className="login-shell bg-[#f3f0e8] selection:bg-amber-200">
     <aside className="login-brand" aria-label="About the practicum desk">
       <div className="institution-mark" aria-hidden="true">KLD · DASMARIÑAS · 2003</div>
-      <div className="brand-top"><Crest dark/><span>KOLEHIYO NG LUNGSOD NG DASMARIÑAS</span></div>
+      <div className="brand-top">
+        <img className="brand-seal" src="/kld-seal.png" alt="" width={112} height={112} decoding="async"/>
+        <span>KOLEHIYO NG LUNGSOD NG DASMARIÑAS</span>
+      </div>
       <div className="brand-copy">
         <span className="brand-index">STUDENT INDUSTRY RELATIONS / 01</span>
         <h1>Practice with<br/><em>purpose.</em></h1>
         <p>A fieldwork and document desk for the next generation of KLD Psychology professionals.</p>
-        <div className="hours-callout">
-          <div><strong>Practicum hours</strong><span>A guided path from placement to completion</span></div>
-        </div>
         <div className="login-steps">
           {ONBOARDING_STEPS.map((step, index) =>
             <div key={step}><b>{index + 1}</b><span>{step}</span>{index < ONBOARDING_STEPS.length - 1 && <i/>}</div>,
           )}
+        </div>
+        <div className="hours-callout">
+          <div><strong>Practicum hours</strong><span>A guided path from placement to completion</span></div>
         </div>
       </div>
       <p className="brand-foot">BS PSYCHOLOGY · PRACTICUM DESK · ACADEMIC YEAR 2025–2026</p>

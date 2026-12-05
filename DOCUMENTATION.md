@@ -53,6 +53,12 @@ The app is built from a Figma Make scaffold and is deployed to GitHub Pages.
 Everything below is implemented and reachable in the UI.
 
 ### Login (`Login`)
+
+- **Brand panel imagery.** The left panel uses the official KLD seal (`public/kld-seal.png`,
+  white plate keyed out to transparency) and a campus photograph (`public/campus-*.jpg`) under a
+  green scrim. The scrim is a `linear-gradient` over `background-image`, not an overlay element,
+  so the contrast of the white headline text stays constant across crop positions. At ≤800 px
+  the panel is hidden entirely and the form takes the full width.
 - Email validation: an input longer than 4 characters that does not end in `@kld.edu.ph` is
   rejected (inline error, `aria-invalid`, `aria-describedby`). The **Sign in button stays
   enabled** — disabling it would hide the reason, so pressing it explains the situation
@@ -149,7 +155,11 @@ Verified against `package.json` and the installed lockfile.
 ├── tsconfig.json
 ├── vite.config.ts                Vite config + five custom Figma Make plugins
 ├── public/
-│   ├── favicon.png               96×96 PNG
+│   ├── favicon.png               96×96 PNG — the KLD seal, transparent background
+│   ├── kld-seal.png              512×512 KLD seal, white keyed out to alpha
+│   ├── campus-1600.jpg           Login background photo, 1600 px
+│   ├── campus-1200.jpg           Login background photo, 1200 px
+│   └── campus-800.jpg            Login background photo, 800 px
 │   └── .nojekyll                 Keeps GitHub Pages from ignoring _-prefixed files
 └── src/
     ├── main.tsx                  React entrypoint (StrictMode)
@@ -345,7 +355,9 @@ With `.mise.toml` present, `mise install` provisions Node 22 and pnpm 10.34.3 au
 
 ### Git LFS
 
-`.gitattributes` declares 100 LFS-tracked patterns (`*.png`, `*.jpg`, `*.pdf`, `*.zip`, …). In this repository the only tracked binary, `public/favicon.png`, is currently committed as a **normal 2.4 KB PNG, not an LFS pointer** — cloning works without Git LFS installed. If LFS-tracked assets are added later, run `git lfs install` first and be aware that environments without LFS will receive pointer files instead of real assets.
+`.gitattributes` declares 100 LFS-tracked patterns (`*.png`, `*.jpg`, `*.pdf`, `*.zip`, …). In this repository the binaries (`public/favicon.png`, `public/kld-seal.png` and the three
+`public/campus-*.jpg` files) are committed as **normal files, not LFS pointers** — cloning works
+without Git LFS installed. If LFS-tracked assets are added later, run `git lfs install` first and be aware that environments without LFS will receive pointer files instead of real assets.
 
 There are **no required secrets, tokens or API keys** to configure.
 
@@ -441,7 +453,9 @@ pnpm preview
 pnpm build          # vite build → dist/
 ```
 
-- Output: `dist/index.html`, `dist/assets/index-<hash>.js`, `dist/assets/index-<hash>.css`, `dist/favicon.png`, `dist/robots.txt`.
+- Output: `dist/index.html`, `dist/assets/index-<hash>.js`, `dist/assets/index-<hash>.css`,
+  `dist/favicon.png`, `dist/kld-seal.png`, `dist/campus-{800,1200,1600}.jpg`, `dist/robots.txt`.
+  `public/` is copied verbatim, so anything placed there is served from the site root.
 - Last measured bundle: **≈250 kB JS (≈74 kB gzip)** and **≈60 kB CSS (≈14 kB gzip)**.
 - `build.minify` is off and **inline sourcemaps** are emitted only when `mode === 'development'`; a normal build is minified with no sourcemaps.
 - `dist/` is git-ignored and must not be committed.

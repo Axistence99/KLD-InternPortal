@@ -48,7 +48,9 @@ form-action 'self'
 Verified enforced: injecting a remote script, a remote `fetch` and a remote image into the
 built page produced `Refused to load …` violations for all three.
 
-Fonts are self-hosted, so no external font or style origin is allowed. `googletagmanager.com`
+Fonts and login imagery are self-hosted (`public/`), so no external font, style or image origin
+is allowed either. The seal and campus photo load under `img-src 'self'`; no `https:` image
+origin was added to the policy. `googletagmanager.com`
 remains in `connect-src` only for the optional analytics ID in `site.json`; no ID is
 configured, so nothing is ever requested. Remove that origin if analytics is never enabled.
 
@@ -285,4 +287,5 @@ an SLA. Please allow reasonable time for a fix before public disclosure.
 | `b632b5a` | Self-hosted Manrope/Newsreader (zero third-party requests), removing Google Fonts from the CSP; added `netlify.toml`, `public/_headers`, `public/_redirects` and an optional Netlify deploy job for real response headers; pinned all CI actions to commit SHAs; removed the dead `'Inter'` font declaration |
 | `67739c2` | Focus visibility for every control (`:focus-visible` ring). Nine controls previously had `outline:0` with nothing replacing it, so keyboard focus was invisible — a WCAG 2.4.7 failure. Also added `prefers-reduced-motion` handling. |
 | `c75f96d` | UX pass. Nineteen controls that did nothing now explain themselves or work. No new attack surface: the notices are static text, and the file-preview notice reports only a filename already rendered in the page. |
+| *(login imagery)* | Replaced the drawn CSS crest with the official KLD seal and added the campus photograph as the login background. Both are local files served under `img-src 'self'`; the CSP is unchanged. The seal's white plate was keyed out with a measured circular alpha mask rather than a colour key, so the white lettering inside the seal stays opaque. |
 | *(production audit)* | Build now runs `tsc --noEmit` first, so type errors fail CI. `engines` + `packageManager` pin Node 22 / pnpm 10.34.3. Pinned the Netlify CLI and stopped gating that job on GitHub Pages' source. Raised 7px labels and 10px inputs (review drawer, search and filter fields) to legible sizes with AA contrast. No security-relevant code changed. |
