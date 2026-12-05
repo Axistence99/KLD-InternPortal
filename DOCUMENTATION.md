@@ -590,6 +590,41 @@ Two implementation notes worth keeping:
 
 These are real and current. They are documented rather than hidden.
 
+### Design tokens and interaction states
+
+`:root` carries two token sets: the base one near the top of `src/index.css` and
+the institute palette that overrides it later in the file. The second wins, so
+edit the institute block when changing brand colour, `--border`, `--muted`,
+`--amber` or `--rose`.
+
+The consistency layer at the end of the sheet adds:
+
+| Token | Value | Applies to |
+| --- | --- | --- |
+| `--radius-control` | `2px` | buttons, inputs, nav items, badges |
+| `--radius-card` | `2px` | panels, cards, requirement rows |
+| `--ring` | `0 0 0 3px rgba(23,77,54,.28)` | focus ring on every control |
+| `--ring-offset` | `2px` | outline offset for unwrapped controls |
+| `--ease` | `cubic-bezier(.2,.6,.35,1)` | all interactive transitions |
+
+Interaction states, in the order they appear in the file:
+
+- **Focus** — `:focus-visible` draws a 2px `--green` ring on every button, link,
+  input, select, textarea and `[tabindex]` element. Wrapped fields (`.input-wrap`,
+  `.searchbox`) ring on the container instead, so the two never double up.
+- **Hover** — every interactive element changes at least one of background,
+  border, colour or shadow. The 1px lift on cards and primary buttons is
+  suppressed under `@media(hover:none)` so it does not latch on touch.
+- **Disabled** — opacity `.5`, `cursor:not-allowed`, no transform, no shadow.
+- **Error / success** — `.validation.error` and `.input-wrap.input-error` share
+  `--rose`; `.field-success` mirrors it with `--green2`.
+- **Loading** — `.btn.is-busy` is a spinner that blocks pointer events. It is
+  defined but applied nowhere: the app performs no async work, so there is
+  nothing to await. Do not invent a loading state without a real request.
+- **Reduced motion** — `@media(prefers-reduced-motion:reduce)` collapses all
+  animation and transition durations and removes hover lifts.
+
+
 ### Functionality
 1. **No backend, authentication or persistence.** The role switcher grants the coordinator view to anyone; any `@kld.edu.ph` string with any password "signs in"; all data resets on reload.
 2. **16 of 62 buttons have no handler**, so their affordances are ahead of the implementation:
