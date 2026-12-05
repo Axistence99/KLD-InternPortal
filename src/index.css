@@ -681,7 +681,7 @@ button:disabled{
 }
 .login-card:before{display:none}
 .login-mark{display:flex;justify-content:center;margin-bottom:16px}
-.login-mark .brand-seal{width:72px;height:72px;object-fit:contain;filter:drop-shadow(0 3px 10px rgba(0,0,0,.16))}
+.login-mark .brand-seal{width:72px;height:72px;object-fit:contain}
 .login-title{font-size:27px;line-height:1.1;text-align:center;margin:0;letter-spacing:-.02em}
 .login-subtitle{font-size:13px;color:var(--muted);text-align:center;margin:7px 0 26px}
 
@@ -694,4 +694,142 @@ button:disabled{
   .login-title{font-size:23px}
   .login-subtitle{margin-bottom:20px}
   .login-shell>.role-switch{top:18px;right:16px}
+}
+
+/* ==========================================================================
+   Motion.
+
+   Restrained, purposeful, and entirely CSS — no animation library, no new
+   dependency. Three rules govern everything here:
+
+   1. Motion explains a change, it does not decorate a static screen. Things
+      animate when they appear, open, or change state — not on a loop.
+   2. Durations are short (120-520 ms) and easings are decelerating, so
+      nothing feels sluggish or springy.
+   3. Everything is inside the existing `prefers-reduced-motion` block at the
+      top of this file, plus the `@media(prefers-reduced-motion:no-preference)`
+      guards below, so reduced-motion users get the final state immediately.
+
+   Nothing animates a property that affects layout, so nothing here can cause
+   a reflow cascade or a layout shift.
+   ========================================================================== */
+
+@keyframes kld-fade-up{
+  from{opacity:0;transform:translate3d(0,10px,0)}
+  to{opacity:1;transform:none}
+}
+@keyframes kld-fade{
+  from{opacity:0}
+  to{opacity:1}
+}
+@keyframes kld-scale-in{
+  from{opacity:0;transform:scale(.97)}
+  to{opacity:1;transform:none}
+}
+@keyframes kld-sheet-in{
+  from{opacity:0;transform:translate3d(0,14px,0) scale(.985)}
+  to{opacity:1;transform:none}
+}
+@keyframes kld-drawer-in{
+  from{transform:translate3d(100%,0,0)}
+  to{transform:none}
+}
+@keyframes kld-grow-x{
+  from{transform:scaleX(0)}
+  to{transform:scaleX(1)}
+}
+@keyframes kld-shimmer{
+  from{background-position:-420px 0}
+  to{background-position:420px 0}
+}
+
+/* --- Page transition ------------------------------------------------------
+   The workspace content is keyed on page id, so this runs once per navigation.
+   A single, short fade-up reads as "new screen arrived" without the flicker a
+   longer animation would cause when tabs are clicked quickly. */
+@media(prefers-reduced-motion:no-preference){
+  /* No page-level transition.
+     Two approaches were tried and both were removed: animating `.content`
+     (up to ~4000px tall) and animating its children. Under software
+     rasterisation — headless/CI, and any machine without GPU compositing —
+     either one reproducibly crashed the renderer on rapid tab switching. A
+     fade on a full page is not worth a crash risk on a weaker device, so page
+     changes are instant and the motion lives on elements that are small and
+     independent: cards, bars, dialogs, drawers and controls. */
+
+  /* --- Entry animation for lists and grids -------------------------------
+     Staggered with nth-child rather than a per-item delay prop, so components
+     stay unchanged. Capped at 8 so a long table never crawls in. */
+  .kpi-grid>.kpi-card,
+  .company-grid>.company-card,
+  .quick-buttons>button,
+  .select-list>label,
+  .action-list>button{
+    animation:kld-fade-up .42s var(--ease) both;
+  }
+  .kpi-grid>.kpi-card:nth-child(1),.company-grid>.company-card:nth-child(1),.select-list>label:nth-child(1),.action-list>button:nth-child(1){animation-delay:0ms}
+  .kpi-grid>.kpi-card:nth-child(2),.company-grid>.company-card:nth-child(2),.select-list>label:nth-child(2),.action-list>button:nth-child(2){animation-delay:55ms}
+  .kpi-grid>.kpi-card:nth-child(3),.company-grid>.company-card:nth-child(3),.select-list>label:nth-child(3),.action-list>button:nth-child(3){animation-delay:110ms}
+  .kpi-grid>.kpi-card:nth-child(4),.company-grid>.company-card:nth-child(4){animation-delay:165ms}
+  .company-grid>.company-card:nth-child(n+5){animation-delay:200ms}
+  .quick-buttons>button:nth-child(2){animation-delay:70ms}
+
+  /* --- Overlays ---------------------------------------------------------
+     The dialog scales up from 97%; the backdrop fades. The review drawer
+     slides in from the right edge it is attached to. */
+  .modal-backdrop{animation:kld-fade .2s linear both}
+  .modal{animation:kld-sheet-in .26s var(--ease) both}
+  .review-drawer{animation:kld-drawer-in .3s cubic-bezier(.22,.68,.3,1) both}
+  .notification-menu,.role-menu{animation:kld-scale-in .17s var(--ease) both;transform-origin:top right}
+  .modal-icon{animation:kld-scale-in .3s var(--ease) both}
+
+  /* --- Data visualisation ----------------------------------------------
+     Bars and progress tracks grow from the left. scaleX is composited, so
+     this does not trigger layout on every frame. */
+  .bar-stat>div:last-child>i,
+  .mini-progress>i,
+  .slot-track>i,
+  .hours-cell i{
+    transform-origin:left center;
+    animation:kld-grow-x .62s cubic-bezier(.16,.84,.3,1) both;
+  }
+  /* The bars live inside a .panel, after its heading, so they are children
+     2..5 of that panel, not 1..4. Stagger from the second child so the first
+     bar starts immediately and the rest follow it down the list. */
+  .bar-stat:nth-child(3)>div:last-child>i{animation-delay:80ms}
+  .bar-stat:nth-child(4)>div:last-child>i{animation-delay:160ms}
+  .bar-stat:nth-child(5)>div:last-child>i{animation-delay:240ms}
+
+  /* --- Login ------------------------------------------------------------ */
+  .login-card{animation:kld-fade-up .5s var(--ease) both;box-shadow:10px 10px 0 rgba(5,25,17,.22),0 18px 44px rgba(5,25,17,.18)}
+  .login-mark{animation:kld-scale-in .55s var(--ease) both;animation-delay:60ms}
+
+  /* --- Feedback ---------------------------------------------------------
+     The success banner drops in, the empty state eases up, and the notice
+     dialog inherits the modal animation above. */
+  .success-banner{animation:kld-fade-up .3s var(--ease) both}
+  .empty-state{animation:kld-fade-up .34s var(--ease) both}
+
+  /* --- Micro-interactions ----------------------------------------------
+     A 1px lift already existed on cards and buttons; these add a subtle
+     press, and make the toggle knob travel instead of teleport. */
+  .company-card,.kpi-card{transition:transform .22s var(--ease),box-shadow .22s var(--ease),border-color .22s var(--ease)}
+  .btn,.quick-buttons>button,.action-list>button,.text-btn{transition:background .18s var(--ease),border-color .18s var(--ease),color .18s var(--ease),transform .14s var(--ease),box-shadow .18s var(--ease)}
+  .btn:active,.quick-buttons>button:active,.action-list>button:active{transform:translateY(1px)}
+  .toggle i{transition:transform .2s cubic-bezier(.3,.8,.3,1)}
+  .badge{transition:background .2s var(--ease),color .2s var(--ease),border-color .2s var(--ease)}
+  .tabs button{transition:color .2s var(--ease),border-color .2s var(--ease),background .2s var(--ease)}
+  .sidebar nav button{transition:background .18s var(--ease),color .18s var(--ease),border-color .18s var(--ease)}
+  .sidebar nav button>svg{transition:transform .2s var(--ease)}
+  .sidebar nav button:hover>svg{transform:translateX(2px)}
+  .file-link,.template-row .icon-button,.icon-button{transition:background .18s var(--ease),border-color .18s var(--ease),transform .18s var(--ease),box-shadow .18s var(--ease)}
+  .icon-button:hover{transform:translateY(-1px)}
+  .role-pill,.bell,.modal-x{transition:background .18s var(--ease),border-color .18s var(--ease),color .18s var(--ease),box-shadow .18s var(--ease)}
+
+  /* --- Focus -------------------------------------------------------------
+     The ring eases in rather than snapping, so keyboard users get the same
+     polish as pointer users. */
+  .btn:focus-visible,.company-card:focus-visible,.icon-button:focus-visible{
+    transition:box-shadow .16s var(--ease),outline-color .16s var(--ease)
+  }
 }

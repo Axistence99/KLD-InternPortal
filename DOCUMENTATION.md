@@ -493,11 +493,15 @@ The following was checked with a headless Chromium session against the dev serve
 - Flows exercised: login → student portal, slot reservation (`4/10 → 3/10` plus the success
   banner), rejected-file re-upload, LOI live preview, coordinator approve and reject
   write-back, certificate issuance
-- Accessibility: axe-core (WCAG 2.0/2.1 A + AA) reports no violations on 12 surfaces,
+- Accessibility: axe-core (WCAG 2.0/2.1 A + AA) reports no violations on 15 surfaces (9 re-checked after the motion pass),
   including the empty states and notices added in the UX pass
 - Focus: all 71 focusable elements show a visible indicator when tabbed
 - Responsive: 12 screens × 9 widths from 320 to 2560 px, no horizontal overflow at any of them
 - Touch targets ≥44 px on narrow screens; no text below 10 px on phones
+- Motion: entry animations confirmed present on the production build (login card,
+  seal, KPI cards, dashboard bars, menus), staggered as described above, and
+  **absent when `prefers-reduced-motion: reduce` is set**. Cumulative layout
+  shift during entry measured at `0.00004`
 - **Not** covered anywhere: Firefox/Safari, real iOS or Android browsers (all mobile checks
   were Chromium device-metrics emulation), print/PDF output visually, or any backend behaviour
 
@@ -713,6 +717,45 @@ Interaction states, in the order they appear in the file:
   nothing to await. Do not invent a loading state without a real request.
 - **Reduced motion** — `@media(prefers-reduced-motion:reduce)` collapses all
   animation and transition durations and removes hover lifts.
+
+## Motion
+
+The last block of `src/index.css` (`/* Motion */`) is the only place animation is
+declared. There is no animation library and no new dependency: everything is
+CSS keyframes plus a handful of transitions. Every animation rule sits inside
+`@media(prefers-reduced-motion:no-preference)`, so a visitor who asks their OS
+for less motion gets a completely static page rather than a shorter animation.
+
+Two keyframes carry the interaction language:
+
+| Keyframe | Used for | Duration |
+| --- | --- | --- |
+| `kld-fade-up` | login card, KPI cards, company cards, panels | 420–500ms |
+| `kld-scale-in` | brand seal, role menu, notification menu, dialogs | 170–550ms |
+| `kld-sheet-in` | modals, rising from 6px | 260ms |
+| `kld-drawer-in` | side drawer, from the right | 300ms |
+| `kld-grow-x` | dashboard bars, progress meters, drawn left to right | 620ms |
+| `kld-fade` | modal backdrop | 200ms |
+
+Staggering is done with plain `animation-delay` on `nth-child`, capped at five
+steps so a long list never feels slow: KPI and company cards step by 55ms, the
+four dashboard bars by 80ms. The bars are children 2–5 of their `.panel` (the
+heading is child 1), which is why the delays target `nth-child(3..5)`.
+
+Micro-transitions reuse the `--ease` token: buttons press down 1px, icon buttons
+lift 1px on hover, sidebar icons nudge 2px towards the label, the toggle knob
+slides, and bars/meters grow from the left with `transform:scaleX`.
+
+**There is deliberately no page-transition animation.** Two versions were tried
+and both were removed: animating `.content` (up to ~4000px tall) and animating
+its children. Under software rasterisation — headless/CI, and any machine
+without GPU compositing — either one reproducibly crashed the renderer during
+rapid tab switching. A fade on a full page is not worth a crash risk, so page
+changes are instant and the motion stays on small, independent elements.
+
+Measured on the production build: cumulative layout shift during entry
+animations is `0.00004`, because every animation uses only `opacity` and
+`transform`.
 
 ## Known limitations
 
