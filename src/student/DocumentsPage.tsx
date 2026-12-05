@@ -1,6 +1,7 @@
 import { CURRENT_STUDENT, INITIAL_LETTER_FIELDS, OFFICIAL_TEMPLATES, type LetterFields } from '../data/mockData'
 import { salutationFor } from '../lib/documentDisplay'
 import { useState } from 'react'
+import { PrototypeNotice } from '../components/feedback'
 import { useDialog } from '../hooks/useDialog'
 import type { CertificateStudent } from '../types'
 import { Badge, Crest, Icon } from '../components/primitives'
@@ -95,6 +96,7 @@ export function CertificateModal({ student, issued, onIssue, onClose }: {
 export function DocumentsPage({ certificateIssued }: { certificateIssued: boolean }) {
   const [letterFields, setLetterFields] = useState(INITIAL_LETTER_FIELDS)
   const [certificateOpen, setCertificateOpen] = useState(false)
+  const [downloadNotice, setDownloadNotice] = useState<string | null>(null)
 
   const updateLetterField = (key: keyof LetterFields, value: string) => {
     setLetterFields(current => ({ ...current, [key]: value }))
@@ -138,7 +140,11 @@ export function DocumentsPage({ certificateIssued }: { certificateIssued: boolea
           <div className="template-row" key={template.name}>
             <div className="pdf-icon">PDF</div>
             <div><b>{template.name}</b><span>{template.description} · {template.length}</span></div>
-            <button className="btn btn-small btn-outline" aria-label={`Download ${template.name} PDF`}><Icon name="download"/> Download PDF</button>
+            <button
+              className="btn btn-small btn-outline"
+              aria-label={`Download ${template.name} PDF`}
+              onClick={() => setDownloadNotice(`Downloading ${template.name} needs the document server, which this build does not include. In the deployed system the signed PDF would be saved to your device.`)}
+            ><Icon name="download"/> Download PDF</button>
           </div>,
         )}
         <div className="template-note"><Icon name="shield"/><p><b>Use only current templates.</b><span>These files are approved for AY 2025–2026.</span></p></div>
@@ -179,12 +185,21 @@ export function DocumentsPage({ certificateIssued }: { certificateIssued: boolea
                 <p><b>MARIA CLARA SANTOS</b><br/>BS Psychology 4A</p>
               </div>
             </div>
-            <button className="btn btn-primary btn-full"><Icon name="download"/> Compile &amp; Download LOI PDF</button>
+            <button
+              className="btn btn-primary btn-full"
+              onClick={() => setDownloadNotice('The letter above is live and accurate. Generating the PDF needs the document server, so this build can preview it but not export it.')}
+            ><Icon name="download"/> Compile &amp; Download LOI PDF</button>
           </div>
         </div>
       </section>
     </div>
 
     {certificateOpen && <CertificateModal student={CURRENT_STUDENT} issued onClose={() => setCertificateOpen(false)}/>}
+
+    {downloadNotice && <PrototypeNotice
+      title="Downloads are not available yet"
+      body={downloadNotice}
+      onClose={() => setDownloadNotice(null)}
+    />}
   </>
 }

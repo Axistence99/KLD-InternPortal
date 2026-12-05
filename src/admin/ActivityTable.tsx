@@ -7,8 +7,18 @@ const COMPACT_TABLE_COLUMNS = ['Timestamp', 'User Role & Email', 'Action Type', 
  * Read-only activity trail. Rows come straight from a constant, so issuing a
  * certificate only prepends a canned row — nothing is appended at runtime.
  */
-export function ActivityTable({ compact = false, certificateIssued = false }: { compact?: boolean; certificateIssued?: boolean }) {
-  const rows = certificateIssued ? [CERTIFICATE_ISSUED_ACTIVITY, ...ACTIVITY_LOG] : ACTIVITY_LOG
+export function ActivityTable({ compact = false, certificateIssued = false, searchQuery = '', onInspect }: {
+  compact?: boolean
+  certificateIssued?: boolean
+  searchQuery?: string
+  onInspect?: (row: (typeof ACTIVITY_LOG)[number]) => void
+}) {
+  const allRows = certificateIssued ? [CERTIFICATE_ISSUED_ACTIVITY, ...ACTIVITY_LOG] : ACTIVITY_LOG
+  const needle = searchQuery.trim().toLowerCase()
+  // The log is a constant, so search filters the sample rather than a live trail.
+  const rows = needle
+    ? allRows.filter(row => [row.actor, row.action, row.target, row.timestamp].some(value => value.toLowerCase().includes(needle)))
+    : allRows
   const columns = compact ? COMPACT_TABLE_COLUMNS : FULL_TABLE_COLUMNS
   const visibleRows = rows.slice(0, compact ? 3 : 6)
 
@@ -25,7 +35,7 @@ export function ActivityTable({ compact = false, certificateIssued = false }: { 
             <td>{row.target}</td>
             {!compact && <>
               <td>{row.ipAddress}</td>
-              <td><button className="text-btn">View before / after</button></td>
+              <td><button className="text-btn" onClick={() => onInspect?.(row)}>View before / after</button></td>
             </>}
           </tr>,
         )}

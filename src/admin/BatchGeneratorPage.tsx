@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { INTERNS } from '../data/mockData'
 import { initialsOf } from '../lib/documentDisplay'
+import { PrototypeNotice } from '../components/feedback'
 import { Badge, Crest, Icon } from '../components/primitives'
 import { PageHeading } from '../components/shared'
 
@@ -56,6 +57,8 @@ const MODE_COPY: Record<GeneratorMode, {
 }
 
 export function BatchGeneratorPage() {
+  const [notice, setNotice] = useState<{ title: string; body: string } | null>(null)
+
   const [mode, setMode] = useState<GeneratorMode>('endorsement')
   const copy = MODE_COPY[mode]
 
@@ -86,13 +89,19 @@ export function BatchGeneratorPage() {
             </label>,
           )}
         </div>
-        <button className="btn btn-primary btn-full"><Icon name="file"/> Generate {copy.generateLabel}</button>
+        <button className="btn btn-primary btn-full" onClick={() => setNotice({
+          title: 'Batch generation is not connected yet',
+          body: `This would produce ${copy.generateLabel} for every selected intern and file it under their record. The build has no document server, so nothing is generated or saved.`,
+        })}><Icon name="file"/> Generate {copy.generateLabel}</button>
       </section>
 
       <section className="panel preview-panel">
         <div className="panel-head">
           <div><h2>Live document preview</h2><p>Generated from verified records</p></div>
-          <button className="icon-button" aria-label="Download generated document"><Icon name="download"/></button>
+          <button className="icon-button" aria-label="Download generated document" onClick={() => setNotice({
+          title: 'Download is not available',
+          body: 'The preview is rendered from sample data. A real build would download the generated PDF here.',
+        })}><Icon name="download"/></button>
         </div>
         <div className="paper formal">
           <div className="letterhead">
@@ -112,5 +121,6 @@ export function BatchGeneratorPage() {
         </div>
       </section>
     </div>
+    {notice && <PrototypeNotice title={notice.title} body={notice.body} onClose={() => setNotice(null)}/>}
   </>
 }

@@ -1,4 +1,5 @@
 import { useRef, useState, type ChangeEvent } from 'react'
+import { EmptyState, PrototypeNotice } from '../components/feedback'
 import { useDialog } from '../hooks/useDialog'
 import { documentStatusLabel, documentStatusTone } from '../lib/documentDisplay'
 import type { DocumentRecord } from '../types'
@@ -33,6 +34,7 @@ export function RequirementsPage({ preDeploymentDocuments, onChangePreDeployment
   const [replacementFileName, setReplacementFileName] = useState('')
   const [replacementFileError, setReplacementFileError] = useState('')
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const [previewNotice, setPreviewNotice] = useState<{ title: string; body: string } | null>(null)
 
   const documents = tab === 'pre-deployment' ? preDeploymentDocuments : postOjtDocuments
   const verifiedCount = documents.filter(document => document.status === 'Verified').length
@@ -112,11 +114,22 @@ export function RequirementsPage({ preDeploymentDocuments, onChangePreDeployment
 
             <div>
               {document.file
-                ? <button className="file-link" aria-label={`View uploaded file ${document.file}`}>
+                ? <button
+                    className="file-link"
+                    aria-label={`Preview uploaded file ${document.file}`}
+                    onClick={() => setPreviewNotice({
+                      title: 'File preview is not available',
+                      body: `In the deployed system, ${document.file} would open here. This build holds no uploaded files, so there is nothing to display yet.`,
+                    })}
+                  >
                     <div>PDF</div>
                     <span><b>{document.file}</b><small>Uploaded May {18 + index}, 2025</small></span>
                   </button>
-                : <button className="dropzone" aria-label={`Choose a file for ${document.name}`}>
+                : <button
+                    className="dropzone"
+                    aria-label={`Choose a file for ${document.name}`}
+                    onClick={() => setDocumentBeingReplaced(document)}
+                  >
                     <Icon name="upload"/><span>Choose file or drop here</span>
                   </button>}
             </div>
@@ -131,8 +144,19 @@ export function RequirementsPage({ preDeploymentDocuments, onChangePreDeployment
               {document.status === 'Rejected'
                 ? <button className="btn btn-small btn-primary" onClick={() => setDocumentBeingReplaced(document)}>Re-upload Clear File</button>
                 : document.file
-                  ? <button className="icon-button" aria-label={`View ${document.name}`}><Icon name="eye"/></button>
-                  : <button className="btn btn-small btn-outline" aria-label={`Upload ${document.name}`}>Upload</button>}
+                  ? <button
+                      className="icon-button"
+                      aria-label={`Preview ${document.name}`}
+                      onClick={() => setPreviewNotice({
+                        title: 'File preview is not available',
+                        body: `In the deployed system, ${document.file} would open here. This build holds no uploaded files, so there is nothing to display yet.`,
+                      })}
+                    ><Icon name="eye"/></button>
+                  : <button
+                      className="btn btn-small btn-outline"
+                      aria-label={`Upload ${document.name}`}
+                      onClick={() => setDocumentBeingReplaced(document)}
+                    >Upload</button>}
             </div>
           </div>
 
@@ -145,6 +169,11 @@ export function RequirementsPage({ preDeploymentDocuments, onChangePreDeployment
           </div>}
         </div>,
       )}
+      {documents.length === 0 && <EmptyState
+        icon="file"
+        title="Nothing to submit here yet"
+        body="Requirements appear once Student Industry Relations assigns them to your record."
+      />}
     </section>
 
     {documentBeingReplaced && <div className="modal-wrap">
@@ -152,9 +181,12 @@ export function RequirementsPage({ preDeploymentDocuments, onChangePreDeployment
       <div className="modal replacement-modal" role="dialog" aria-modal="true" aria-labelledby="replacement-title" ref={replacementDialogRef}>
         <button className="modal-x" onClick={closeReplacementDialog} aria-label="Close dialog"><Icon name="x"/></button>
         <div className="modal-icon"><Icon name="upload"/></div>
-        <span className="eyebrow">REPLACE REJECTED FILE</span>
-        <h2 id="replacement-title">Upload a clearer document</h2>
-        <p>Replace <b>{documentBeingReplaced.name}</b>. The new file will return to the coordinator queue for review.</p>
+        <span className="eyebrow">{documentBeingReplaced.status === 'Rejected' ? 'REPLACE REJECTED FILE' : 'SUBMIT REQUIREMENT'}</span>
+        <h2 id="replacement-title">{documentBeingReplaced.status === 'Rejected' ? 'Upload a clearer document' : 'Upload your document'}</h2>
+        <p>
+          {documentBeingReplaced.status === 'Rejected' ? 'Replace ' : 'Attach '}
+          <b>{documentBeingReplaced.name}</b>. The file will be sent to the coordinator queue for review.
+        </p>
         <label className={`replacement-drop ${replacementFileName ? 'has-file' : ''}`}>
           <input ref={fileInputRef} type="file" accept={ACCEPTED_UPLOAD_EXTENSIONS.join(',')} onChange={handleReplacementFileChosen}/>
           <Icon name={replacementFileName ? 'check' : 'upload'} size={25}/>
@@ -168,5 +200,7 @@ export function RequirementsPage({ preDeploymentDocuments, onChangePreDeployment
         </div>
       </div>
     </div>}
+
+    {previewNotice && <PrototypeNotice title={previewNotice.title} body={previewNotice.body} onClose={() => setPreviewNotice(null)}/>}
   </>
 }

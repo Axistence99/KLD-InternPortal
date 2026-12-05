@@ -4,6 +4,7 @@ import { initialsOf } from '../lib/documentDisplay'
 import { useDialog } from '../hooks/useDialog'
 import type { Company } from '../types'
 import { Badge, Icon } from '../components/primitives'
+import { EmptyState } from '../components/feedback'
 import { PageHeading, ToggleSwitch } from '../components/shared'
 
 const FIELD_OF_WORK_OPTIONS = ['All fields of work', 'Clinical Support', 'Human Resources', 'Guidance & Counseling', 'Industrial Psychology']
@@ -14,6 +15,8 @@ export function CompanySelectionPage() {
   const [companyToReserve, setCompanyToReserve] = useState<Company | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [availableOnly, setAvailableOnly] = useState(false)
+  const [fieldFilter, setFieldFilter] = useState(FIELD_OF_WORK_OPTIONS[0])
+  const [reservedCompany, setReservedCompany] = useState<string | null>(null)
 
   const closeReservationDialog = () => setCompanyToReserve(null)
   const reservationDialogRef = useDialog(closeReservationDialog)
@@ -21,7 +24,8 @@ export function CompanySelectionPage() {
   const visibleCompanies = companies.filter(company => {
     const matchesSearch = company.name.toLowerCase().includes(searchQuery.toLowerCase())
     const matchesAvailability = !availableOnly || company.remaining > 0
-    return matchesSearch && matchesAvailability
+    const matchesField = fieldFilter === FIELD_OF_WORK_OPTIONS[0] || company.field === fieldFilter
+    return matchesSearch && matchesAvailability && matchesField
   })
 
   const reserveSelectedSlot = () => {
@@ -31,6 +35,8 @@ export function CompanySelectionPage() {
         ? { ...company, remaining: Math.max(0, company.remaining - 1) }
         : company,
     ))
+    // Reserving used to close the dialog with no acknowledgement at all.
+    setReservedCompany(companyToReserve.name)
     setCompanyToReserve(null)
   }
 
@@ -42,7 +48,11 @@ export function CompanySelectionPage() {
         <Icon name="search"/>
         <input value={searchQuery} onChange={event => setSearchQuery(event.target.value)} placeholder="Search company name..." aria-label="Search company name"/>
       </div>
-      <select aria-label="Filter by field of work">
+      <select
+        aria-label="Filter by field of work"
+        value={fieldFilter}
+        onChange={event => setFieldFilter(event.target.value)}
+      >
         {FIELD_OF_WORK_OPTIONS.map(option => <option key={option}>{option}</option>)}
       </select>
       <label className="toggle-label">
@@ -51,7 +61,18 @@ export function CompanySelectionPage() {
       </label>
     </div>
 
-    <div className="result-line"><b>{visibleCompanies.length} accredited companies</b><span>Slot availability updates instantly</span></div>
+    {reservedCompany && <div className="success-banner" role="status">
+      <Icon name="check"/>
+      <div><b>Placement reserved at {reservedCompany}</b><span>Your coordinator will confirm the assignment. Track it under Requirement uploads.</span></div>
+      <button className="text-btn" onClick={() => setReservedCompany(null)}>Dismiss</button>
+    </div>}
+
+    <div className="result-line">
+      <b>{visibleCompanies.length} of {companies.length} accredited companies</b>
+      <span>{visibleCompanies.length === companies.length
+        ? 'Slot availability updates instantly'
+        : <button className="text-btn" onClick={() => { setSearchQuery(''); setAvailableOnly(false); setFieldFilter(FIELD_OF_WORK_OPTIONS[0]) }}>Clear filters</button>}</span>
+    </div>
 
     <div className="company-grid">
       {visibleCompanies.map(company => {
@@ -80,6 +101,13 @@ export function CompanySelectionPage() {
         </article>
       })}
     </div>
+
+    {visibleCompanies.length === 0 && <EmptyState
+      icon="building"
+      title="No partner companies match that"
+      body="Try a different name, or clear the filters to see all accredited establishments."
+      action={{ label: 'Clear filters', onClick: () => { setSearchQuery(''); setAvailableOnly(false); setFieldFilter(FIELD_OF_WORK_OPTIONS[0]) } }}
+    />}
 
     {companyToReserve && <div className="modal-wrap">
       <div className="modal-backdrop" onClick={closeReservationDialog}/>

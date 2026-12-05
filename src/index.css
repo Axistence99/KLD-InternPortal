@@ -623,3 +623,42 @@ button:disabled{
   *,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
   .btn-primary:hover,.company-card:hover,.quick-buttons button:hover,.action-list button:hover{transform:none}
 }
+
+/* --- Feedback components: empty state and success banner -----------------
+   Added with the UX pass. Both reuse the existing panel border, radius and
+   shadow tokens so they read as part of the same system. */
+.empty-state{
+  display:flex;flex-direction:column;align-items:center;text-align:center;
+  gap:6px;padding:38px 24px;color:var(--muted);
+}
+.empty-icon{
+  width:44px;height:44px;border-radius:var(--radius-control);
+  display:grid;place-items:center;background:#eef3eb;color:var(--green);margin-bottom:6px;
+}
+.empty-state b{font-size:12px;color:#2f3b35}
+.empty-state p{font-size:11px;max-width:44ch;margin:0;line-height:1.55}
+.empty-state .btn{margin-top:10px}
+
+.success-banner{
+  display:flex;align-items:center;gap:12px;margin-bottom:18px;
+  padding:14px 16px;background:#eef3eb;border:1px solid #b9ccbd;
+  border-left:4px solid var(--green2);border-radius:var(--radius-card);color:var(--green);
+}
+.success-banner svg{flex:none}
+.success-banner>div{display:flex;flex-direction:column;gap:3px;flex:1}
+.success-banner b{font-size:11px}
+.success-banner span{font-size:10px;color:#55605a}
+.success-banner .text-btn{flex:none}
+@media(max-width:560px){
+  .success-banner{align-items:flex-start;flex-wrap:wrap}
+  .success-banner>div{flex:1 1 100%}
+}
+
+/* The "Clear filters" control sits in `.result-line`, whose own colour is the
+   muted body tone; the inherited green failed contrast at that size. */
+.result-line .text-btn{color:var(--green);font-size:10px}
+.result-line .text-btn:hover{color:var(--green2)}
+
+/* Dismiss sits on the tinted banner, where the mid-green failed AA at 11px. */
+.success-banner .text-btn{color:var(--green)}
+.success-banner .text-btn:hover{color:var(--green2)}

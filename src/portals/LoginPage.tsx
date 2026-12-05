@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { PrototypeNotice } from '../components/feedback'
 import { Crest, Icon } from '../components/primitives'
 import { RoleSwitcher } from '../components/RoleSwitcher'
 import type { Role } from '../types'
@@ -11,7 +12,20 @@ const ONBOARDING_STEPS = ['Choose your placement', 'Complete requirements', 'Dep
  */
 export function Login({ onChangeRole }: { onChangeRole: (role: Role) => void }) {
   const [email, setEmail] = useState('')
+  const [passwordVisible, setPasswordVisible] = useState(false)
+  const [signInAttempted, setSignInAttempted] = useState(false)
+  const [notice, setNotice] = useState<{ title: string; body: string } | null>(null)
   const isInvalidEmail = email.length > 4 && !email.endsWith('@kld.edu.ph')
+
+  // Sign-in is not implemented, and the button used to do nothing at all.
+  // Explain that instead of leaving the user pressing a dead control.
+  const explainSignIn = () => {
+    setSignInAttempted(true)
+    setNotice({
+      title: 'Sign-in is not connected yet',
+      body: 'This build has no authentication server, so real KLD credentials cannot be checked. Use Quick demo access below to explore the student or coordinator desk.',
+    })
+  }
 
   return <div className="login-shell bg-[#f3f0e8] selection:bg-amber-200">
     <div className="login-brand">
@@ -58,18 +72,38 @@ export function Login({ onChangeRole }: { onChangeRole: (role: Role) => void }) 
         <label htmlFor="login-password">Password</label>
         <div className="input-wrap">
           <Icon name="shield" size={17}/>
-          <input id="login-password" name="password" type="password" autoComplete="current-password" placeholder="Enter your password"/>
-          <button type="button" aria-label="Show password"><Icon name="eye" size={16}/></button>
+          <input
+            id="login-password" name="password"
+            type={passwordVisible ? 'text' : 'password'}
+            autoComplete="current-password" placeholder="Enter your password"
+          />
+          <button
+            type="button"
+            aria-label={passwordVisible ? 'Hide password' : 'Show password'}
+            aria-pressed={passwordVisible}
+            onClick={() => setPasswordVisible(!passwordVisible)}
+          ><Icon name="eye" size={16}/></button>
         </div>
 
         <div className="login-options">
           <label><input type="checkbox" name="remember"/> Remember me</label>
-          <button type="button">Forgot password?</button>
+          <button
+            type="button"
+            onClick={() => setNotice({
+              title: 'Password reset is not connected yet',
+              body: 'Resetting a password needs the institutional identity provider, which this prototype does not include. Contact Student Industry Relations to reset a real account.',
+            })}
+          >Forgot password?</button>
         </div>
 
-        <button className="btn btn-primary btn-full" disabled={isInvalidEmail}>Sign in securely <Icon name="arrow" size={17}/></button>
+        <button className="btn btn-primary btn-full" onClick={explainSignIn}>
+          Sign in securely <Icon name="arrow" size={17}/>
+        </button>
+        {signInAttempted && <div className="validation" role="status">
+          No account system in this build — use Quick demo access below.
+        </div>}
 
-        <div className="divider"><span>QUICK DEMO ACCESS</span></div>
+        <div className="divider"><span>START HERE · QUICK DEMO ACCESS</span></div>
         <div className="quick-buttons">
           <button onClick={() => onChangeRole('student')}><Icon name="users"/><span><b>Student</b><small>4th Year BS Psychology</small></span></button>
           <button onClick={() => onChangeRole('admin')}><Icon name="briefcase"/><span><b>OJT Coordinator</b><small>Department administrator</small></span></button>
@@ -78,5 +112,7 @@ export function Login({ onChangeRole }: { onChangeRole: (role: Role) => void }) 
         <p className="privacy"><Icon name="shield" size={14}/> Protected under RA 10173 Data Privacy Act</p>
       </div>
     </div>
+
+    {notice && <PrototypeNotice title={notice.title} body={notice.body} onClose={() => setNotice(null)}/>}
   </div>
 }
