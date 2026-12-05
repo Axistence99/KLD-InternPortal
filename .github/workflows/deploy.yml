@@ -17,6 +17,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      pages_build_type: ${{ steps.pages-source.outputs.build_type }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -32,24 +34,40 @@ jobs:
           node-version: 22
           cache: 'pnpm'
 
-      - name: Configure Pages
-        uses: actions/configure-pages@v5
-        continue-on-error: true
-
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Build with Vite
+      - name: Build production bundle
         run: pnpm run build
         env:
           GITHUB_PAGES: 'true'
 
+      - name: Detect Pages publishing source
+        id: pages-source
+        run: |
+          response=$(curl -fsSL -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
+            "https://api.github.com/repos/${{ github.repository }}/pages" || echo '{}')
+          build_type=$(echo "$response" | python3 -c "import sys,json; print(json.load(sys.stdin).get('build_type') or '')")
+          echo "Pages build_type: ${build_type:-none}"
+          echo "build_type=$build_type" >> "$GITHUB_OUTPUT"
+
+      - name: Configure Pages
+        if: steps.pages-source.outputs.build_type == 'workflow'
+        uses: actions/configure-pages@v5
+
       - name: Upload Pages artifact
+        if: steps.pages-source.outputs.build_type == 'workflow'
         uses: actions/upload-pages-artifact@v3
         with:
           path: './dist'
 
+      - name: Branch-mode notice
+        if: steps.pages-source.outputs.build_type != 'workflow'
+        run: |
+          echo "::notice::Production build verified. Pages source is set to a branch (gh-pages), so Actions deploy is skipped. Switch Settings > Pages > Source to 'GitHub Actions' to auto-deploy from main."
+
   deploy:
+    if: needs.build.outputs.pages_build_type == 'workflow'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

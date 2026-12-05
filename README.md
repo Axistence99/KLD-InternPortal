@@ -28,4 +28,7 @@ pnpm preview
 
 ## Deployment
 
-Every push to `main` automatically builds the app with `GITHUB_PAGES=true` (setting Vite's `base` to `/KLD-OJT/`) and deploys `dist/` to GitHub Pages via `.github/workflows/deploy.yml`.
+- **Live site:** https://world-dash-two.github.io/KLD-OJT/
+- Production builds set `GITHUB_PAGES=true` so Vite emits `/KLD-OJT/` asset paths.
+- **Current mode (branch):** the compiled `dist/` output is published from the `gh-pages` branch (`/root`), which GitHub deploys automatically.
+- **Optional (Actions mode):** switch **Settings → Pages → Build and deployment → Source** to **GitHub Actions**. `.github/workflows/deploy.yml` auto-detects the active source—every push to `main` always verifies a clean production build, and automatically deploys when Source is set to `GitHub Actions`.
