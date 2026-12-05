@@ -18,14 +18,15 @@ Manage BS Psychology OJT placements, requirements, document generation, and veri
 
 ## Local Development
 
-Requires Node.js 22+ and pnpm 10 (pinned in `.mise.toml`).
+Requires Node.js 22 and pnpm 10.34.3 (pinned in `.mise.toml`).
 
 ```bash
 pnpm install
 pnpm dev
 ```
 
-Serves on **http://localhost:8443** by default. Set `PORT` to change it.
+Serves on **http://localhost:8443** by default. Set `PORT` to change it, e.g.
+`PORT=5173 pnpm dev`. The server binds `0.0.0.0` and allows `.e2b.app` preview hosts.
 
 ## Type Checking, Production Build and Preview
 
@@ -41,9 +42,20 @@ There is **no automated test suite** in this repository, so there is no `pnpm te
 
 Deployment is handled by `.github/workflows/deploy.yml` on push to `main`.
 
-The workflow always builds with `GITHUB_PAGES=true` (setting Vite's `base` to `/KLD-OJT/`), then checks how the repository's Pages site is configured:
+The workflow builds with `GITHUB_PAGES=true` (setting Vite's `base` to `/KLD-OJT/`), reads the
+repository's Pages configuration, and deploys `dist/` when the source is **GitHub Actions**.
 
-- **Source = GitHub Actions** → `dist/` is uploaded and deployed to GitHub Pages.
-- **Source = a branch** (this repo also has a `gh-pages` branch) → the production build is still verified, but the deploy step is skipped and the workflow logs a notice.
+This repository previously used a `gh-pages` branch source, so pushes to `main` built and
+verified but never published. The source was switched to GitHub Actions on 2026-12-06 and
+deploys now run on every push to `main`.
 
-To enable automatic deploys, set **Settings → Pages → Source** to **GitHub Actions**.
+All actions are pinned to full commit SHAs, so the deploy job only changes when the pins are
+deliberately updated.
+
+### Optional: Netlify (real security headers)
+
+GitHub Pages cannot send response headers. `netlify.toml` carries a full header set —
+including `frame-ancestors 'none'`, which a `<meta>` CSP cannot express — plus
+`public/_headers` and `public/_redirects` for hosts that use that convention. A
+`deploy-netlify` job deploys there automatically once the `NETLIFY_AUTH_TOKEN` and
+`NETLIFY_SITE_ID` repository secrets exist; without them it is skipped.

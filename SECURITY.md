@@ -36,10 +36,10 @@ available on this host.
 ```
 default-src 'self';
 script-src 'self' 'unsafe-inline';
-style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
-font-src 'self' https://fonts.gstatic.com;
+style-src 'self' 'unsafe-inline';
+font-src 'self';
 img-src 'self' data:;
-connect-src 'self' https://fonts.googleapis.com https://www.googletagmanager.com;
+connect-src 'self' https://www.googletagmanager.com;
 object-src 'none';
 base-uri 'self';
 form-action 'self'
@@ -48,13 +48,20 @@ form-action 'self'
 Verified enforced: injecting a remote script, a remote `fetch` and a remote image into the
 built page produced `Refused to load …` violations for all three.
 
+Fonts are self-hosted, so no external font or style origin is allowed. `googletagmanager.com`
+remains in `connect-src` only for the optional analytics ID in `site.json`; no ID is
+configured, so nothing is ever requested. Remove that origin if analytics is never enabled.
+
 **Honest weakness:** `script-src 'unsafe-inline'` is required by the Figma Make runtime and the
 dev-mode bootstrapping, so the policy does *not* protect against inline script injection. It
 does block remote origins for script, style, font, frame, connect and object, and blocks
 `<base>` hijacking. Nonces would be the fix once those runtime constraints are gone.
 
-`connect-src` includes `fonts.googleapis.com` because Chromium applies `connect-src` to
-stylesheet requests made by CSS `@import` — omitting it silently breaks web fonts.
+**Historical note worth keeping:** when fonts were loaded from Google, `connect-src` had to
+include `fonts.googleapis.com` because Chromium applies `connect-src` to stylesheet requests
+made by CSS `@import`. Omitting it silently broke web fonts, and the failure only appeared in
+a production build because the CSP is meta-only and absent in dev. Self-hosting removed the
+dependency entirely.
 
 ### 2.2 No injection sinks
 
@@ -130,10 +137,14 @@ file would mask an accidental commit.
 These are real, current, and intentionally documented rather than hidden.
 
 ### 3.1 Authentication is not implemented — **critical for any real deployment**
-The sign-in screen performs no credential check. Any string matching `@kld.edu.ph` with any
-password "signs in", and the **demo role switcher grants the coordinator portal to anyone**.
-There is no session, no token, no server. Treat the entire app as public read/write of mock
-data.
+The sign-in screen performs no credential check. Pressing **Sign in** no longer pretends to
+authenticate: it opens a notice explaining that no auth server exists. The **demo role
+switcher still grants the coordinator portal to anyone**, and the *Start here* demo buttons
+enter either portal without any check. There is no session, no token, no server. Treat the
+entire app as public read/write of mock data.
+
+The notice is honest disclosure, not a security control. It changes nothing about who can
+reach the coordinator view.
 
 ### 3.2 Authorization is not implemented
 No role enforcement exists anywhere. The `student` and `admin` views are chosen by a client
@@ -150,9 +161,16 @@ Requirement statuses, slot reservations and issued certificates live in React st
 on every page load. Any record shown is illustrative, not authoritative.
 
 ### 3.5 Compliance claims are not backed by code
-The UI states "immutable audit trail", "RA 10173", "ISO 15489-1" and "COC_ISSUED entry". The
-audit log is a hardcoded constant. **Do not present certificates or audit output from this
-build as institutional or data-privacy-compliant records.**
+The UI states "Compliance record integrity enabled", "Activity records are immutable",
+"RA 10173", "ISO 15489-1" and the "Protected under RA 10173 Data Privacy Act" footer. The audit
+log is a hardcoded constant and nothing is signed, chained or retained. **Do not present
+certificates or audit output from this build as institutional or data-privacy-compliant
+records.**
+
+This copy was left in place deliberately: removing the badges would be a visual change to a
+screen whose whole purpose is the claim, and the honest fix is a backend with a real signed
+log, not deleting the sentence. Until then, treat every compliance statement in the UI as
+aspirational.
 
 ### 3.6 No rate limiting
 Not applicable client-side, and not implemented anywhere. A future API must rate-limit login,
@@ -264,4 +282,6 @@ an SLA. Please allow reasonable time for a fix before public disclosure.
 |---|---|
 | `980a376` | Added dialog focus handling on all modals; labelled all icon-only controls; raised text contrast to WCAG AA |
 | `8e66710` | Added enforced CSP + `no-referrer` meta; file extension and 10 MB size validation on re-upload; hardened `.gitignore` / `.gitattributes`; added this document |
-| *(this change)* | Self-hosted Manrope/Newsreader (zero third-party requests), removing Google Fonts from the CSP; added `netlify.toml`, `public/_headers`, `public/_redirects` and an optional Netlify deploy job for real response headers; pinned all CI actions to commit SHAs; removed the dead `'Inter'` font declaration |
+| `b632b5a` | Self-hosted Manrope/Newsreader (zero third-party requests), removing Google Fonts from the CSP; added `netlify.toml`, `public/_headers`, `public/_redirects` and an optional Netlify deploy job for real response headers; pinned all CI actions to commit SHAs; removed the dead `'Inter'` font declaration |
+| `67739c2` | Focus visibility for every control (`:focus-visible` ring). Nine controls previously had `outline:0` with nothing replacing it, so keyboard focus was invisible — a WCAG 2.4.7 failure. Also added `prefers-reduced-motion` handling. |
+| `c75f96d` | UX pass. Nineteen controls that did nothing now explain themselves or work. No new attack surface: the notices are static text, and the file-preview notice reports only a filename already rendered in the page. |

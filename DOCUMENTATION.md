@@ -26,7 +26,9 @@ This document describes the implementation as it exists in the repository at com
 12. [Database structure](#database-structure)
 13. [Deployment](#deployment)
 14. [Development notes](#development-notes)
-15. [Known limitations](#known-limitations)
+15. [Responsive behaviour](#responsive-behaviour)
+16. [Design tokens and interaction states](#design-tokens-and-interaction-states)
+17. [Known limitations](#known-limitations)
 
 ---
 
@@ -51,30 +53,37 @@ The app is built from a Figma Make scaffold and is deployed to GitHub Pages.
 Everything below is implemented and reachable in the UI.
 
 ### Login (`Login`)
-- Email validation: input longer than 4 characters that does not end in `@kld.edu.ph` is rejected (inline error, `aria-invalid`, sign-in button disabled).
-- Password field with a reveal button.
-- "Remember me" checkbox and "Forgot password?" control.
-- Two **quick demo access** buttons that jump straight to the student or coordinator portal, bypassing the form.
+- Email validation: an input longer than 4 characters that does not end in `@kld.edu.ph` is
+  rejected (inline error, `aria-invalid`, `aria-describedby`). The **Sign in button stays
+  enabled** — disabling it would hide the reason, so pressing it explains the situation
+  instead (see below).
+- Password field with a working reveal toggle (`aria-pressed`, swaps the input type).
+- "Remember me" checkbox and a "Forgot password?" control that opens a notice: password
+  reset needs the institutional identity provider, which this build does not include.
+- **Sign in** is not wired to any auth server. Pressing it opens a notice explaining that
+  and a status line points at Quick demo access; it is never silently inert.
+- Two **quick demo access** buttons (labelled *Start here*) that jump straight to the
+  student or coordinator portal. They are the only way in.
 
 ### Role switcher (`RoleSwitcher`)
 - A pill in the header (and on the login screen) that switches between Login Screen, Student Portal and Coordinator Portal. This is a demo control, not a security boundary.
 
 ### Student portal
-- **Company & slot selection** (`CompanySelection`): 6 accredited host training establishments (HTEs) with field of work, total and remaining slots. Live name search, field-of-work filter, "available slots only" toggle. Selecting a placement opens a confirmation dialog and decrements that company's remaining slots in memory. Full companies render as disabled.
+- **Company & slot selection** (`CompanySelection`): 6 accredited host training establishments (HTEs) with field of work, total and remaining slots. Live name search, field-of-work filter, "available slots only" toggle. Selecting a placement opens a confirmation dialog; confirming decrements that company's remaining slots in memory and shows a dismissible success banner naming the company. Full companies render as disabled. A search or filter that matches nothing renders an `EmptyState` with a Clear filters action.
 - **Document templates & LOI** (`Documents`):
-  - Certificate of Completion card that is **locked** until the coordinator issues it, then offers preview/download.
-  - Two official template rows (KLD MOA, Parent's/Guardian's Consent Waiver) with download buttons.
-  - **Letter of Intent builder**: five editable fields plus a body paragraph, with a live letter-preview panel rendering the institutional letterhead.
-- **Requirement uploads** (`Requirements`): 8 pre-deployment requirements and 3 post-OJT deliverables. Per-row status (`Verified` / `Pending Review` / `Rejected` / `Not Submitted`), uploaded filename, and a re-upload dialog for rejected items that accepts a file selection and returns the row to `Pending Review`. Rejected rows show the coordinator's remarks.
+  - Certificate of Completion card that is **locked** until the coordinator issues it, then offers a preview.
+  - Two official template rows (KLD MOA, Parent's/Guardian's Consent Waiver) with download buttons that open a notice: export needs a document server.
+  - **Letter of Intent builder**: five editable fields plus a body paragraph, with a live letter-preview panel rendering the institutional letterhead. The preview is accurate; "Compile & Download LOI PDF" opens the same notice for the same reason.
+- **Requirement uploads** (`Requirements`): 8 pre-deployment requirements and 3 post-OJT deliverables. Per-row status (`Verified` / `Pending Review` / `Rejected` / `Not Submitted`), uploaded filename, and an upload dialog that accepts a file selection and returns the row to `Pending Review`. The same dialog serves a first upload and a re-upload; its heading switches between *Upload your document* and *Upload a clearer document*. Rejected rows show the coordinator's remarks. File rows and the eye button open a notice explaining that no files are stored in this build.
 
 ### Coordinator portal
 - **Overview dashboard** (`AdminDashboard`): four KPI cards, an "action center" list that deep-links to other pages, a "placement by field" bar chart, and a compact activity table.
 - **Companies & slot management** (`CompaniesAdmin`): table of HTEs with quota / occupied / available / status columns and an "Add company" dialog trigger.
 - **Requirement verification queue** (`VerificationQueue`): review drawer showing student details, a document preview placeholder, an **Approve & verify** action, and a reject flow with four quick-remark chips or free-text remarks. **Both decisions write back to the student's requirement list** through a shared alias map.
 - **Intern deployment tracker** (`Deployment`): table of interns with pre-deployment verification count, practicum-hour progress bar and deployment status.
-- **Batch document generator** (`BatchGenerator`): endorsement / certificate mode tabs, an eligibility checklist, and a live formal-document preview.
+- **Batch document generator** (`BatchGenerator`): endorsement / certificate mode tabs, an eligibility checklist, and a live formal-document preview. "Generate" and the download icon open a notice: the build has no document server, so nothing is produced or saved.
 - **Certificate of Completion generator** (`CertificateGenerator`): eligible-intern table with per-row and select-all checkboxes, batch issuance, an "issued" filter, and a full certificate preview that can be printed/saved as PDF via the browser.
-- **Audit logs & reports** (`AuditLogs`): read-only activity table with action types, IP addresses and filters.
+- **Audit logs & reports** (`AuditLogs`): read-only activity table with action types, IP addresses and filters. The search box filters the sample rows and shows an `EmptyState` when nothing matches. "View before / after" shows the record and explains that no snapshot is stored; "Export audit report" opens the same style of notice.
 
 ---
 
@@ -143,6 +152,7 @@ Verified against `package.json` and the installed lockfile.
     ├── components/
     │   ├── primitives.tsx        Icon, Crest, Badge
     │   ├── shared.tsx            PageHeading, Kpi, ToggleSwitch
+    │   ├── feedback.tsx          PrototypeNotice, EmptyState
     │   ├── RoleSwitcher.tsx      Demo role pill + menu
     │   └── Shell.tsx             Nav rail, breadcrumb, notifications, profile
     ├── portals/
@@ -226,8 +236,11 @@ arrow functions cannot re-run the effect on every render.
 
 ### `src/components/`
 
-- `primitives.tsx` — `Icon` (20 inline SVGs), `Crest`, `Badge`
+- `primitives.tsx` — `Icon` (19 inline SVGs), `Crest`, `Badge`
 - `shared.tsx` — `PageHeading`, `Kpi`, `ToggleSwitch` (switch with `aria-pressed`)
+- `feedback.tsx` — `PrototypeNotice` (explains an action the build cannot complete)
+  and `EmptyState` (shown when a search or filter matches nothing). Both reuse
+  `useDialog`, `Icon` and the existing modal/panel styling rather than new patterns.
 - `RoleSwitcher.tsx` — demo-only view switcher; not an authorisation boundary
 - `Shell.tsx` — nav rail / drawer, breadcrumb, notification menu, profile block; copy per
   role is centralised in `WORKSPACE_COPY`
@@ -242,13 +255,25 @@ Page indices are **named** rather than numeric: `StudentPage.Requirements`,
 `CertificateSheet` and `CertificateModal` live in `student/DocumentsPage.tsx` because that is
 the only place students open them; the coordinator's certificate page imports them from there.
 
-### `src/index.css` (230 lines)
+### `src/index.css` (664 lines)
 
-Two layers in one file:
-1. **Base layer** — `@import './fonts.css'` (self-hosted Manrope/Newsreader, no external request) and `tailwindcss`, then ~200 hand-written rules for every component class (`.login-shell`, `.sidebar`, `.requirement-row`, `.certificate-sheet`, `.modal`, …), including two `@media print` blocks and a final responsive layer (see *Responsive behaviour* below).
-2. **"KLD civic-academic redesign" layer** — a later set of overrides that restyles the same classes (serif headings, dark-green rail, square corners, grid-textured background), plus an added typography/contrast pass at the end of the file.
+Read it as four layers, in this order:
 
-**Cascade warning:** because the redesign layer comes *after* the base layer, the last matching rule wins. Add new global rules at the end, or scope them narrowly — a same-specificity rule added earlier will be silently overridden.
+1. **Base layer** — `@import './fonts.css'` (self-hosted Manrope/Newsreader, no external
+   request) and `tailwindcss`, then the hand-written rules for every component class
+   (`.login-shell`, `.sidebar`, `.requirement-row`, `.certificate-sheet`, `.modal`, …),
+   including two `@media print` blocks.
+2. **"KLD civic-academic redesign" layer** — overrides that restyle the same classes
+   (serif headings, dark-green rail, square corners, grid-textured background), plus a
+   typography/contrast pass.
+3. **Responsive layer** — see *Responsive behaviour* below.
+4. **Consistency layer** — design tokens and interaction states; see *Design tokens and
+   interaction states* below.
+
+**Cascade warning:** because layers 2-4 come *after* the base layer, the last matching rule
+wins. Several early media queries were dead for exactly this reason (a base rule later in
+the file re-asserted the desktop layout). Add new global rules at the end, or scope them
+narrowly — a same-specificity rule added earlier will be silently overridden.
 
 ### `src/main.tsx` (10 lines)
 
@@ -258,12 +283,13 @@ Mounts `<App />` into `#root` inside `React.StrictMode`, importing `index.css` f
 
 Minimal Vite shell. `lang`, `<title>` and head/body slots are HTML comments (`<!-- figma:lang -->`, `<!-- figma:title -->`, etc.) that `vite.config.ts` replaces at build time.
 
-### `vite.config.ts` (458 lines)
+### `vite.config.ts` (503 lines)
 
-Vite configuration plus five local plugins:
+Vite configuration plus six local plugins:
 
 | Plugin | What it does |
 |---|---|
+| `securityMetaTags` | Injects the enforced CSP and `no-referrer` referrer policy as `<meta>` tags at `order: 'post'`. **CSP exists only in the built HTML** — a dev server never serves it, so CSP must be verified against `pnpm preview`, not `pnpm dev`. |
 | `figmaSiteConfiguration` | Injects `site.json` into the HTML shell: title, description, favicon, robots meta, Open Graph/Twitter tags, optional Google Analytics and bypass links. Emits `robots.txt` when `robots.index` is `false` (it is), and serves it in dev. |
 | `figmaErrorOverlayReplay` | Replays Vite's error overlay after an HMR reconnect. |
 | `figmaReactRefreshBoundaryFallback` | Forces a full reload when a React Fast Refresh boundary is missing, to avoid a stale tree. |
@@ -331,6 +357,8 @@ The app itself reads **no** environment variables (`import.meta.env.*` appears n
 |---|---|---|
 | `GITHUB_TOKEN` | `deploy.yml` | Reads the repository's Pages configuration from the GitHub API to detect `build_type` |
 | `github.repository` | `deploy.yml` | Repository slug for that API call |
+| `NETLIFY_AUTH_TOKEN` | `deploy.yml` | Optional. Enables the `deploy-netlify` job. Store as a repository **secret**, never in a file. |
+| `NETLIFY_SITE_ID` | `deploy.yml` | Optional. Netlify site to deploy to. Store as a repository secret. |
 
 No `.env` file is read. `.gitignore` excludes `.env*` for future use.
 
@@ -437,12 +465,24 @@ The following was checked with a headless Chromium session against the dev serve
 
 - `tsc --noEmit` clean; `pnpm build` clean
 - 0 page errors and 0 failed network requests across all screens
-- Flows exercised: login → student portal, slot reservation (`4/10 → 3/10`), rejected-file re-upload, LOI live preview, coordinator approve and reject write-back, certificate issuance
-- Accessibility: axe-core (WCAG 2.0/2.1 A + AA) reported no violations on 12 surfaces after the accessibility commit
-- Responsive: 1440 → 801 px desktop rail and 390 px mobile drawer, with no horizontal page overflow at 390 px
-- **Not** covered anywhere: Firefox/Safari, real devices, print/PDF output visually, or any backend behaviour
+- Flows exercised: login → student portal, slot reservation (`4/10 → 3/10` plus the success
+  banner), rejected-file re-upload, LOI live preview, coordinator approve and reject
+  write-back, certificate issuance
+- Accessibility: axe-core (WCAG 2.0/2.1 A + AA) reports no violations on 12 surfaces,
+  including the empty states and notices added in the UX pass
+- Focus: all 71 focusable elements show a visible indicator when tabbed
+- Responsive: 12 screens × 9 widths from 320 to 2560 px, no horizontal overflow at any of them
+- Touch targets ≥44 px on narrow screens; no text below 10 px on phones
+- **Not** covered anywhere: Firefox/Safari, real iOS or Android browsers (all mobile checks
+  were Chromium device-metrics emulation), print/PDF output visually, or any backend behaviour
 
-If you add tests, Vitest is the natural fit for this stack (Vite-native, no config needed for `.tsx`), but it is not installed.
+If you add tests, Vitest is the natural fit for this stack (Vite-native, no config needed for
+`.tsx`), but it is not installed.
+
+To reproduce the accessibility and responsive checks above you need Playwright and
+`@axe-core/playwright`, neither of which is a project dependency — they were installed
+outside the repository for the audit. Adding them as devDependencies plus a `test:e2e`
+script is the natural next step if these checks should gate CI.
 
 ---
 
@@ -452,9 +492,11 @@ If you add tests, Vitest is the natural fit for this stack (Vite-native, no conf
 
 - No `fetch`, `XMLHttpRequest`, `axios` or WebSocket usage anywhere in `src/`
 - No API base URL, no auth headers, no server-side code
-- The only network requests are Vite's own HMR client in dev, and the Google Fonts stylesheet/font files in `src/index.css`
+- **No third-party requests at all.** Fonts are self-hosted (`src/fonts.css` +
+  `public/fonts/*.woff2`), so a page load contacts nothing outside its own origin. The only
+  extra request in dev is Vite's own HMR client.
 
-All data is hardcoded in `src/App.tsx` and mutated in React state.
+All data lives in `src/data/mockData.ts` and is mutated in React state.
 
 ---
 
@@ -499,6 +541,10 @@ Workflow: `.github/workflows/deploy.yml`, named **Deploy to GitHub Pages**.
 - **Permissions:** `contents: read`, `pages: write`, `id-token: write`; concurrency group `pages`
 - **Build job:** checkout → setup pnpm 10.34.3 → setup Node 22 with pnpm cache → `pnpm install --frozen-lockfile` → `pnpm run build` with `GITHUB_PAGES=true` → **detect the repo's Pages publishing source** by calling `GET /repos/{repo}/pages` with `GITHUB_TOKEN`
 - **Conditional behaviour:** if the detected `build_type` is `workflow`, it configures Pages and uploads `./dist` as the artifact, and the `deploy` job runs `actions/deploy-pages@v5`. Otherwise the Pages steps are skipped and the `deploy` job does not run.
+- **`deploy-netlify` job** (optional): Checkout → Setup pnpm → Setup Node → install → build →
+  `netlify deploy --prod`. Every step is gated on `NETLIFY_AUTH_TOKEN` and `NETLIFY_SITE_ID`;
+  without those secrets it logs a notice and exits. This is the only path to real response
+  headers, since Pages cannot send them.
 - **`public/.nojekyll`** is present so Pages does not strip underscore-prefixed paths.
 
 **Practical consequence:** the workflow deploys only when *Settings → Pages → Source* is set to **GitHub Actions**. This repository was originally on a branch source (`gh-pages`), so pushes to `main` built and verified but did not publish; the source was switched to GitHub Actions on 2026-12-06.
@@ -547,16 +593,25 @@ Deployment runs from `main`. Work committed to `chua` (or `ong`) is not deployed
 - **Screen-reader affordances already in place:** `aria-label` on icon-only buttons, associated `htmlFor`/`id` label pairs on the login form, labelled filter selects, `aria-current` on the active nav item, labelled nav landmarks, and `aria-pressed` on the requirement tabs.
 - **Contrast tokens.** Text colours live in `:root` (`--muted`) and in a contrast pass at the end of `index.css`. They were tuned to pass WCAG AA against `#f3f0e8` (page), `#fbfaf6` (panel) and `#e9e6dc` (table head). If you change background colours, re-check contrast.
 - **Responsive breakpoints to know:** ≥801 px turns the sidebar into a horizontal top rail (7 coordinator tabs fit at 1440 px; narrower viewports scroll horizontally with a visible scrollbar), ≤800 px turns it into an off-canvas drawer with a hamburger and backdrop.
+- **Unimplemented actions explain themselves — they never fake success.** This is the one
+  project-wide UI rule. Anything the build genuinely cannot do (PDF export, file preview, sign-in,
+  audit export) opens `PrototypeNotice` from `components/feedback.tsx`, whose copy names the
+  missing capability. Never toast "Downloaded!" or "Saved" for something that did not happen.
+  A control that *can* work must work: the field filter really filters, the search really
+  searches, and the password toggle really toggles. Empty results render `EmptyState` rather
+  than a blank panel.
 - **No new dependencies are needed** for typical work here. Everything (icons, dialogs, badges, certificate rendering, print-to-PDF) is hand-written.
 - **`AGENTS.md` / `CLAUDE.md`** describe the Figma Make scaffold's assumptions. `CLAUDE.md` contains only `@AGENTS.md`.
-- **`README.md`** is a short project readme that overlaps this document; it predates the current code and describes only the stack, local commands and the Pages deploy in brief. Fixing the stale statement in it is on the follow-up list (see below).
+- **`README.md`** is a short project readme that overlaps this document: stack, local commands
+  and the Pages deploy. It is kept in sync with the deploy workflow — if you change how the
+  site is published, update both.
 - **Commit identity** for this repository is configured locally, not globally:
   ```bash
   git config user.name  "zenitychu"
   git config user.email "jantzen.chua@cvsu.edu.ph"
   ```
 
-### Responsive behaviour
+## Responsive behaviour
 
 The stylesheet is desktop-first, and several early media queries were dead: base
 rules appearing *later* in the file re-asserted the desktop layout at narrow
@@ -586,11 +641,7 @@ Two implementation notes worth keeping:
 
 ---
 
-## Known limitations
-
-These are real and current. They are documented rather than hidden.
-
-### Design tokens and interaction states
+## Design tokens and interaction states
 
 `:root` carries two token sets: the base one near the top of `src/index.css` and
 the institute palette that overrides it later in the file. The second wins, so
@@ -624,6 +675,9 @@ Interaction states, in the order they appear in the file:
 - **Reduced motion** — `@media(prefers-reduced-motion:reduce)` collapses all
   animation and transition durations and removes hover lifts.
 
+## Known limitations
+
+These are real and current. They are documented rather than hidden.
 
 ### Functionality
 1. **No backend, authentication or persistence.** The role switcher grants the coordinator view to anyone; any `@kld.edu.ph` string with any password "signs in"; all data resets on reload.
