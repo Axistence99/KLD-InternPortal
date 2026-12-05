@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type RefObject, type ReactNode } from 'react'
 
 type Role = 'login' | 'student' | 'admin'
 type IconName =
@@ -40,6 +40,43 @@ function Badge({ children, tone = 'slate' }: { children: ReactNode; tone?: 'gree
   return <span className={`badge badge-${tone}`}>{children}</span>
 }
 
+/**
+ * Shared modal behaviour: Escape to close, Tab cycling kept inside the dialog,
+ * and focus restored to the trigger on close. Pair with role="dialog" and
+ * aria-modal="true" on the dialog element itself.
+ */
+function useDialog(onClose: () => void): RefObject<HTMLDivElement | null> {
+  const ref = useRef<HTMLDivElement>(null)
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
+  useEffect(() => {
+    const previouslyFocused = document.activeElement as HTMLElement | null
+    const dialog = ref.current
+    const focusable = () => Array.from(dialog?.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    ) || []).filter(el => el.offsetWidth || el.offsetHeight || el.getClientRects().length)
+
+    focusable()[0]?.focus()
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') { event.preventDefault(); onCloseRef.current(); return }
+      if (event.key !== 'Tab') return
+      const items = focusable()
+      if (!items.length) return
+      const first = items[0]
+      const last = items[items.length - 1]
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus() }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('keydown', onKeyDown)
+      previouslyFocused?.focus()
+    }
+  }, [onClose])
+  return ref
+}
+
 const roleLabels: Record<Role, string> = {
   login: 'Login Screen',
   student: 'Student Portal',
@@ -49,7 +86,7 @@ const roleLabels: Record<Role, string> = {
 function RoleSwitcher({ role, setRole }: { role: Role; setRole: (r: Role) => void }) {
   const [open, setOpen] = useState(false)
   return <div className="role-switch">
-    <button className="role-pill" onClick={() => setOpen(!open)}>
+    <button className="role-pill" onClick={() => setOpen(!open)} aria-expanded={open}>
       <span className="role-dot"/><span className="role-caption">Demo:</span> {roleLabels[role]} <Icon name="chevron" size={14}/>
     </button>
     {open && <div className="role-menu">
@@ -91,15 +128,19 @@ function Login({ setRole }: { setRole: (r: Role) => void }) {
         <span className="eyebrow">SECURE INSTITUTIONAL ACCESS</span>
         <h2>Enter the practicum desk.</h2>
         <p>Use your KLD identity to manage placement, requirements, and official records.</p>
-        <label>Institutional email</label>
+        <label htmlFor="login-email">Institutional email</label>
         <div className={`input-wrap ${invalid ? 'input-error' : ''}`}>
           <Icon name="users" size={17}/>
-          <input value={email} onChange={e => setEmail(e.target.value)} placeholder="name@kld.edu.ph"/>
+          <input id="login-email" name="email" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="name@kld.edu.ph" aria-invalid={invalid} aria-describedby="login-email-hint"/>
         </div>
-        {invalid ? <div className="validation error">Please use your @kld.edu.ph email address.</div> : <div className="validation">Only institutional KLD accounts are accepted.</div>}
-        <label>Password</label>
-        <div className="input-wrap"><Icon name="shield" size={17}/><input type="password" placeholder="Enter your password"/><button><Icon name="eye" size={16}/></button></div>
-        <div className="login-options"><label><input type="checkbox"/> Remember me</label><button>Forgot password?</button></div>
+        {invalid ? <div className="validation error" id="login-email-hint">Please use your @kld.edu.ph email address.</div> : <div className="validation" id="login-email-hint">Only institutional KLD accounts are accepted.</div>}
+        <label htmlFor="login-password">Password</label>
+        <div className="input-wrap">
+          <Icon name="shield" size={17}/>
+          <input id="login-password" name="password" type="password" autoComplete="current-password" placeholder="Enter your password"/>
+          <button type="button" aria-label="Show password"><Icon name="eye" size={16}/></button>
+        </div>
+        <div className="login-options"><label><input type="checkbox" name="remember"/> Remember me</label><button type="button">Forgot password?</button></div>
         <button className="btn btn-primary btn-full" disabled={invalid}>Sign in securely <Icon name="arrow" size={17}/></button>
         <div className="divider"><span>QUICK DEMO ACCESS</span></div>
         <div className="quick-buttons">
@@ -128,9 +169,9 @@ function Shell({ role, setRole, active, setActive, children }: { role: 'student'
   const nav = role === 'student' ? studentNav : adminNav
   return <div className="app-shell bg-[#f3f0e8] selection:bg-amber-200">
     <aside className={mobile ? 'sidebar open' : 'sidebar'}>
-      <div className="sidebar-brand"><Crest/><div><b>KLD</b><span>Practicum Desk</span></div><button className="mobile-close" onClick={() => setMobile(false)}><Icon name="x"/></button></div>
+      <div className="sidebar-brand"><Crest/><div><b>KLD</b><span>Practicum Desk</span></div><button className="mobile-close" onClick={() => setMobile(false)} aria-label="Close navigation"><Icon name="x"/></button></div>
       <div className="nav-label">{role === 'student' ? 'STUDENT WORKSPACE' : 'COORDINATOR WORKSPACE'}</div>
-      <nav>{nav.map(([label, icon], i) => <button key={label} className={active === i ? 'active' : ''} onClick={() => { setActive(i); setMobile(false) }}><Icon name={icon}/><span>{label}</span>{label.includes('Verification') && <i>48</i>}</button>)}</nav>
+      <nav aria-label={role === 'student' ? 'Student workspace' : 'Coordinator workspace'}>{nav.map(([label, icon], i) => <button key={label} className={active === i ? 'active' : ''} onClick={() => { setActive(i); setMobile(false) }} aria-current={active === i ? 'page' : undefined}><Icon name={icon}/><span>{label}</span>{label.includes('Verification') && <i>48</i>}</button>)}</nav>
       <div className="sidebar-help"><Icon name="shield"/><div><b>Need assistance?</b><span>Contact Student Industry Relations</span></div></div>
       <div className="sidebar-profile">
         <div className="avatar">{role === 'student' ? 'MS' : 'MD'}</div>
@@ -141,7 +182,7 @@ function Shell({ role, setRole, active, setActive, children }: { role: 'student'
     {mobile && <div className="backdrop" onClick={() => setMobile(false)}/>}
     <main className="main">
       <header className="topbar">
-        <button className="mobile-menu" onClick={() => setMobile(true)}><Icon name="menu"/></button>
+        <button className="mobile-menu" onClick={() => setMobile(true)} aria-label="Open navigation" aria-expanded={mobile}><Icon name="menu"/></button>
         <div className="crumb"><span>{role === 'student' ? 'STUDENT DESK' : 'COORDINATOR DESK'}</span><i/><b>{nav[active][0]}</b></div>
         <div className="header-right">
           {role === 'student' && <div className="placement-pill"><Icon name="building" size={14}/><span>Placed: <b>Metro Dasmariñas Medical Center</b></span><i/>400 Hrs</div>}
@@ -190,6 +231,8 @@ function CompanySelection() {
   const [selected, setSelected] = useState<Company | null>(null)
   const [query, setQuery] = useState('')
   const [availableOnly, setAvailableOnly] = useState(false)
+  const closeModal = () => setSelected(null)
+  const dialogRef = useDialog(closeModal)
   const filtered = companies.filter(c => c.name.toLowerCase().includes(query.toLowerCase()) && (!availableOnly || c.remaining > 0))
   const confirm = () => {
     if (!selected) return
@@ -199,8 +242,8 @@ function CompanySelection() {
   return <>
     <PageHeading title="Company & slot selection" sub="Browse accredited Host Training Establishments and reserve an available slot."/>
     <div className="filterbar">
-      <div className="searchbox"><Icon name="search"/><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search company name..."/></div>
-      <select><option>All fields of work</option><option>Clinical Support</option><option>Human Resources</option><option>Guidance & Counseling</option><option>Industrial Psychology</option></select>
+      <div className="searchbox"><Icon name="search"/><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search company name..." aria-label="Search company name"/></div>
+      <select aria-label="Filter by field of work"><option>All fields of work</option><option>Clinical Support</option><option>Human Resources</option><option>Guidance & Counseling</option><option>Industrial Psychology</option></select>
       <label className="toggle-label"><button className={`toggle ${availableOnly ? 'on' : ''}`} onClick={() => setAvailableOnly(!availableOnly)}><i/></button> Available slots only</label>
     </div>
     <div className="result-line"><b>{filtered.length} accredited companies</b><span>Slot availability updates instantly</span></div>
@@ -214,12 +257,12 @@ function CompanySelection() {
         <button className={full ? 'btn btn-disabled' : 'btn btn-outline btn-full'} disabled={full} onClick={() => setSelected(c)}>{full ? 'No slots available' : 'Select placement'}{!full && <Icon name="arrow"/>}</button>
       </article>
     })}</div>
-    {selected && <div className="modal-wrap"><div className="modal-backdrop" onClick={() => setSelected(null)}/><div className="modal">
-      <button className="modal-x" onClick={() => setSelected(null)}><Icon name="x"/></button>
-      <div className="modal-icon"><Icon name="building"/></div><span className="eyebrow">CONFIRM PLACEMENT</span><h2>Reserve your slot?</h2>
+    {selected && <div className="modal-wrap"><div className="modal-backdrop" onClick={closeModal}/><div className="modal" role="dialog" aria-modal="true" aria-labelledby="reserve-title" ref={dialogRef}>
+      <button className="modal-x" onClick={closeModal} aria-label="Close dialog"><Icon name="x"/></button>
+      <div className="modal-icon"><Icon name="building"/></div><span className="eyebrow">CONFIRM PLACEMENT</span><h2 id="reserve-title">Reserve your slot?</h2>
       <p>You are selecting <b>{selected.name}</b> for your 400-hour practicum.</p>
       <div className="modal-summary"><span>Field of work <b>{selected.field}</b></span><span>Available after booking <b>{selected.remaining - 1} slots</b></span></div>
-      <div className="modal-actions"><button className="btn btn-outline" onClick={() => setSelected(null)}>Cancel</button><button className="btn btn-primary" onClick={confirm}>Confirm & reserve slot</button></div>
+      <div className="modal-actions"><button className="btn btn-outline" onClick={closeModal}>Cancel</button><button className="btn btn-primary" onClick={confirm}>Confirm & reserve slot</button></div>
     </div></div>}
   </>
 }
@@ -247,8 +290,9 @@ function CertificateSheet({ student, dateIssued }: { student: CertificateStudent
 function CertificateModal({ student, issued, onIssue, onClose }: { student: CertificateStudent; issued: boolean; onIssue?: () => void; onClose: () => void }) {
   const dateIssued = 'May 24, 2025'
   const printCertificate = () => window.print()
-  return <div className="modal-wrap coc-modal"><div className="modal-backdrop" onClick={onClose}/><div className="certificate-modal">
-    <div className="certificate-toolbar"><div><span className="eyebrow">CERTIFICATE PREVIEW</span><b>{issued ? 'Official issued certificate' : 'Review before issuance'}</b></div><div>{issued && <Badge tone="emerald">Issued by OJT Coordinator</Badge>}<button className="icon-button" onClick={onClose}><Icon name="x"/></button></div></div>
+  const dialogRef = useDialog(onClose)
+  return <div className="modal-wrap coc-modal"><div className="modal-backdrop" onClick={onClose}/><div className="certificate-modal" role="dialog" aria-modal="true" aria-labelledby="cert-title" ref={dialogRef}>
+    <div className="certificate-toolbar"><div><span className="eyebrow">CERTIFICATE PREVIEW</span><b id="cert-title">{issued ? 'Official issued certificate' : 'Review before issuance'}</b></div><div>{issued && <Badge tone="emerald">Issued by OJT Coordinator</Badge>}<button className="icon-button" onClick={onClose} aria-label="Close certificate preview"><Icon name="x"/></button></div></div>
     <div className="certificate-canvas"><CertificateSheet student={student} dateIssued={dateIssued}/></div>
     <div className="certificate-actions"><span><Icon name="shield" size={15}/> No QR codes or digital signatures are used on this certificate.</span><div><button className="btn btn-outline" onClick={onClose}>Close</button>{issued ? <button className="btn btn-primary" onClick={printCertificate}><Icon name="download"/> Download / Save as PDF</button> : <button className="btn btn-primary" onClick={onIssue}><Icon name="check"/> Confirm & Issue Certificate</button>}</div></div>
   </div></div>
@@ -272,14 +316,14 @@ function Documents({ cocIssued }: { cocIssued: boolean }) {
     <div className="doc-layout">
       <section className="panel template-panel"><div className="panel-head"><div><span className="eyebrow">OFFICIAL TEMPLATES</span><h2>Pre-formatted documents</h2><p>Download, print, and collect required signatures.</p></div></div>
         {[['KLD Memorandum of Agreement', 'MOA • Official institutional template', '8 pages'], ["Parent's / Guardian's Consent Waiver", 'WAIVER • Student consent form', '2 pages']].map(([name, desc, pages]) =>
-          <div className="template-row" key={name}><div className="pdf-icon">PDF</div><div><b>{name}</b><span>{desc} · {pages}</span></div><button className="btn btn-small btn-outline"><Icon name="download"/> Download PDF</button></div>
+          <div className="template-row" key={name}><div className="pdf-icon">PDF</div><div><b>{name}</b><span>{desc} · {pages}</span></div><button className="btn btn-small btn-outline" aria-label={`Download ${name} PDF`}><Icon name="download"/> Download PDF</button></div>
         )}
         <div className="template-note"><Icon name="shield"/><p><b>Use only current templates.</b><span>These files are approved for AY 2025–2026.</span></p></div>
       </section>
       <section className="panel loi-panel"><div className="panel-head"><div><span className="eyebrow">INTERACTIVE BUILDER</span><h2>Letter of Intent</h2><p>Edit the fields and review your live letter preview.</p></div><Badge tone="emerald">Live preview</Badge></div>
         <div className="loi-split"><div className="loi-form">
-          {([['recipient','Recipient name'],['position','Position / designation'],['company','HTE company name'],['address','Company address'],['date','Target start date']] as const).map(([key,label]) => <label key={key}>{label}<input value={form[key]} onChange={e => update(key,e.target.value)}/></label>)}
-          <label>Body paragraph<textarea rows={6} value={form.body} onChange={e => update('body',e.target.value)}/></label>
+          {([['recipient','Recipient name'],['position','Position / designation'],['company','HTE company name'],['address','Company address'],['date','Target start date']] as const).map(([key,label]) => <label key={key}>{label}<input name={key} autoComplete="off" value={form[key]} onChange={e => update(key,e.target.value)}/></label>)}
+          <label>Body paragraph<textarea name="body" rows={6} value={form.body} onChange={e => update('body',e.target.value)}/></label>
         </div>
         <div><div className="paper">
           <div className="letterhead"><Crest/><div><b>KOLEHIYO NG LUNGSOD NG DASMARIÑAS</b><span>Student Industry Relations Office</span><small>Brgy. Burol Main, Dasmariñas City, Cavite</small></div></div>
@@ -314,6 +358,8 @@ function Requirements({ preDocs, setPreDocs, postDocs, setPostDocs }: { preDocs:
   const [replacementName, setReplacementName] = useState('')
   const docs = tab === 'pre' ? preDocs : postDocs
   const verifiedCount = docs.filter(doc => doc.status === 'Verified').length
+  const closeReplacement = () => { setReplacing(null); setReplacementName('') }
+  const replacementDialogRef = useDialog(closeReplacement)
   const submitReplacement = () => {
     if (!replacing || !replacementName) return
     const next = docs.map(doc => doc.name === replacing.name ? { ...doc, file: replacementName, status: 'Pending Review', remarks: undefined } : doc)
@@ -323,24 +369,24 @@ function Requirements({ preDocs, setPreDocs, postDocs, setPostDocs }: { preDocs:
   }
   return <>
     <PageHeading title="Requirement uploads" sub="Submit clear, legible PDF or image scans for coordinator verification." action={<Badge tone={verifiedCount === docs.length ? 'emerald' : 'amber'}>{verifiedCount} of {docs.length} verified</Badge>}/>
-    <div className="tabs"><button className={tab === 'pre' ? 'active' : ''} onClick={() => setTab('pre')}>Pre-Deployment Requirements <i>8</i></button><button className={tab === 'post' ? 'active' : ''} onClick={() => setTab('post')}>Post-OJT Deliverables <i>3</i></button></div>
+    <div className="tabs"><button className={tab === 'pre' ? 'active' : ''} onClick={() => setTab('pre')} aria-pressed={tab === 'pre'}>Pre-Deployment Requirements <i>{preDocs.length}</i></button><button className={tab === 'post' ? 'active' : ''} onClick={() => setTab('post')} aria-pressed={tab === 'post'}>Post-OJT Deliverables <i>{postDocs.length}</i></button></div>
     <section className="panel requirements">
       <div className="requirement-head"><span>REQUIREMENT</span><span>UPLOADED FILE</span><span>STATUS</span><span>ACTION</span></div>
       {docs.map((doc,i) => <div className={`requirement-item ${doc.status === 'Rejected' ? 'is-rejected' : ''}`} key={doc.name}>
         <div className="requirement-row">
           <div className="requirement-name"><b>{i + 1}</b><span>{doc.name}</span></div>
-          <div>{doc.file ? <button className="file-link"><div>PDF</div><span><b>{doc.file}</b><small>Uploaded May {18 + i}, 2025</small></span></button> : <button className="dropzone"><Icon name="upload"/><span>Choose file or drop here</span></button>}</div>
+          <div>{doc.file ? <button className="file-link" aria-label={`View uploaded file ${doc.file}`}><div>PDF</div><span><b>{doc.file}</b><small>Uploaded May {18 + i}, 2025</small></span></button> : <button className="dropzone" aria-label={`Choose a file for ${doc.name}`}><Icon name="upload"/><span>Choose file or drop here</span></button>}</div>
           <div><Badge tone={doc.status === 'Verified' ? 'emerald' : doc.status === 'Rejected' ? 'rose' : doc.status === 'Pending Review' ? 'amber' : 'slate'}>{doc.status === 'Verified' && <Icon name="check" size={13}/>} {doc.status === 'Rejected' ? 'Rejected — Action Required' : doc.status}</Badge></div>
-          <div>{doc.status === 'Rejected' ? <button className="btn btn-small btn-primary" onClick={() => setReplacing(doc)}>Re-upload Clear File</button> : doc.file ? <button className="icon-button"><Icon name="eye"/></button> : <button className="btn btn-small btn-outline">Upload</button>}</div>
+          <div>{doc.status === 'Rejected' ? <button className="btn btn-small btn-primary" onClick={() => setReplacing(doc)}>Re-upload Clear File</button> : doc.file ? <button className="icon-button" aria-label={`View ${doc.name}`}><Icon name="eye"/></button> : <button className="btn btn-small btn-outline" aria-label={`Upload ${doc.name}`}>Upload</button>}</div>
         </div>
         {doc.status === 'Rejected' && <div className="rejection-callout"><div className="rejection-symbol"><Icon name="x" size={15}/></div><div><b>Coordinator Remarks</b><p>{doc.remarks}</p></div><button className="btn btn-small btn-primary" onClick={() => setReplacing(doc)}><Icon name="upload" size={14}/> Re-upload Clear File</button></div>}
       </div>)}
     </section>
-    {replacing && <div className="modal-wrap"><div className="modal-backdrop" onClick={() => setReplacing(null)}/><div className="modal replacement-modal">
-      <button className="modal-x" onClick={() => setReplacing(null)}><Icon name="x"/></button><div className="modal-icon"><Icon name="upload"/></div>
-      <span className="eyebrow">REPLACE REJECTED FILE</span><h2>Upload a clearer document</h2><p>Replace <b>{replacing.name}</b>. The new file will return to the coordinator queue for review.</p>
+    {replacing && <div className="modal-wrap"><div className="modal-backdrop" onClick={closeReplacement}/><div className="modal replacement-modal" role="dialog" aria-modal="true" aria-labelledby="replacement-title" ref={replacementDialogRef}>
+      <button className="modal-x" onClick={closeReplacement} aria-label="Close dialog"><Icon name="x"/></button><div className="modal-icon"><Icon name="upload"/></div>
+      <span className="eyebrow">REPLACE REJECTED FILE</span><h2 id="replacement-title">Upload a clearer document</h2><p>Replace <b>{replacing.name}</b>. The new file will return to the coordinator queue for review.</p>
       <label className={`replacement-drop ${replacementName ? 'has-file' : ''}`}><input type="file" accept=".pdf,.png,.jpg,.jpeg" onChange={e => setReplacementName(e.target.files?.[0]?.name || '')}/><Icon name={replacementName ? 'check' : 'upload'} size={25}/><b>{replacementName || 'Choose a PDF or image file'}</b><span>{replacementName ? 'Ready to submit as a replacement' : 'PDF, PNG, or JPG · Maximum 10 MB'}</span></label>
-      <div className="modal-actions"><button className="btn btn-outline" onClick={() => setReplacing(null)}>Cancel</button><button className="btn btn-primary" disabled={!replacementName} onClick={submitReplacement}>Submit for Review</button></div>
+      <div className="modal-actions"><button className="btn btn-outline" onClick={closeReplacement}>Cancel</button><button className="btn btn-primary" disabled={!replacementName} onClick={submitReplacement}>Submit for Review</button></div>
     </div></div>}
   </>
 }
@@ -375,7 +421,7 @@ function AdminDashboard({ go }: { go: (n:number)=>void }) {
         {[['Clinical Support',146,35],['Human Resources',112,27],['Guidance & Counseling',94,23],['Industrial Psychology',60,15]].map(([x,n,p])=><div className="bar-stat" key={x}><div><span>{x}</span><b>{n}</b></div><div><i style={{width:`${p}%`}}/></div></div>)}
       </section>
     </div>
-    <section className="panel"><div className="panel-head"><div><h2>Recent department activity</h2><p>Latest changes across intern records</p></div><button className="text-btn" onClick={() => go(6)}>View audit logs</button></div><ActivityTable compact/></section>
+    <section className="panel"><div className="panel-head"><div><h2>Recent department activity</h2><p>Latest changes across intern records</p></div><button className="text-btn" onClick={() => go(6)} aria-label="View audit logs">View audit logs</button></div><ActivityTable compact/></section>
   </>
 }
 
@@ -390,7 +436,7 @@ const companyRows = [
 function CompaniesAdmin() {
   const [modal,setModal]=useState(false)
   return <><PageHeading title="Companies & slot management" sub="Manage accredited HTEs, field assignments, and practicum capacity." action={<button className="btn btn-primary" onClick={()=>setModal(true)}><Icon name="plus"/> Add company</button>}/>
-    <div className="filterbar"><div className="searchbox"><Icon name="search"/><input placeholder="Search partner HTE..."/></div><select><option>All fields of work</option></select><select><option>All statuses</option></select></div>
+    <div className="filterbar"><div className="searchbox"><Icon name="search"/><input placeholder="Search partner HTE..." aria-label="Search partner HTE"/></div><select aria-label="Filter by field of work"><option>All fields of work</option></select><select aria-label="Filter by status"><option>All statuses</option></select></div>
     <section className="panel table-wrap"><table><thead><tr>{['Company / Address','Contact Person','Fields of Work','Quota','Occupied','Available','Status',''].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{companyRows.map(r=><tr key={r[0]}><td><b>{r[0]}</b><small>{r[1]}</small></td><td>{r[2]}</td><td><Badge tone="slate">{r[3]}</Badge></td><td>{r[4]}</td><td>{r[5]}</td><td><b className={r[6]==='0'?'red':'green-text'}>{r[6]}</b></td><td><Badge tone={r[7]==='Full'?'rose':'emerald'}>{r[7]}</Badge></td><td><button className="text-btn" onClick={()=>setModal(true)}>Edit quota</button></td></tr>)}</tbody></table></section>
     {modal&&<div className="modal-wrap"><div className="modal-backdrop" onClick={()=>setModal(false)}/><div className="modal"><button className="modal-x" onClick={()=>setModal(false)}><Icon name="x"/></button><span className="eyebrow">PARTNER MANAGEMENT</span><h2>Add partner company</h2><div className="modal-form"><label>Company name<input placeholder="Official registered name"/></label><label>Address<input placeholder="Complete office address"/></label><label>Contact person<input placeholder="Full name and position"/></label><label>Total slot quota<input type="number" placeholder="10"/></label></div><div className="modal-actions"><button className="btn btn-outline" onClick={()=>setModal(false)}>Cancel</button><button className="btn btn-primary" onClick={()=>setModal(false)}>Save company</button></div></div></div>}
   </>
@@ -404,20 +450,26 @@ const reviewRows = [
   ['Christine Joy Lim','2024-00176','Parent Consent Form','May 23, 2025 · 3:20 PM','Rejected'],
 ]
 
-function VerificationQueue({ onReject }: { onReject: (document: string, remarks: string) => void }) {
+function VerificationQueue({ onReview, onReject }: { onReview: (document: string, decision: 'Verified' | 'Rejected', remarks?: string) => void; onReject: (document: string, remarks: string) => void }) {
   const [review,setReview]=useState<typeof reviewRows[number]|null>(null)
   const [remark,setRemark]=useState('')
+  const closeReview = () => { setReview(null); setRemark('') }
+  const reviewDialogRef = useDialog(closeReview)
   const quickRemarks = ['Upload clearer image / blurry scan', 'Incomplete or cut-off document', 'Missing required signature', 'Wrong document uploaded']
   const rejectDocument = () => {
     if (!review || !remark.trim()) return
     onReject(review[2], remark.trim())
-    setReview(null)
-    setRemark('')
+    closeReview()
+  }
+  const approveDocument = () => {
+    if (!review) return
+    onReview(review[2], 'Verified')
+    closeReview()
   }
   return <><PageHeading title="Requirement verification queue" sub="Review submitted scans and update each student's compliance record." action={<Badge tone="amber">48 pending reviews</Badge>}/>
-    <div className="filterbar"><div className="searchbox"><Icon name="search"/><input placeholder="Search student or ID..."/></div><select><option>Status: All</option><option>Pending</option><option>Verified</option><option>Rejected</option></select><select><option>All document types</option></select></div>
-    <section className="panel table-wrap"><table><thead><tr>{['Student','Document Type','Submitted','Status','Action'].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{reviewRows.map(r=><tr key={r[1]}><td><b>{r[0]}</b><small>{r[1]} · BS Psychology 4A</small></td><td>{r[2]}</td><td>{r[3]}</td><td><Badge tone={r[4]==='Verified'?'emerald':r[4]==='Rejected'?'rose':'amber'}>{r[4]}</Badge></td><td><button className="btn btn-small btn-outline" onClick={()=>{setReview(r);setRemark('')}}><Icon name="eye"/> Review document</button></td></tr>)}</tbody></table></section>
-    {review&&<div className="drawer-wrap"><div className="modal-backdrop" onClick={()=>setReview(null)}/><div className="review-drawer"><div className="drawer-head"><div><span className="eyebrow">DOCUMENT REVIEW</span><h2>{review[2]}</h2></div><button onClick={()=>setReview(null)}><Icon name="x"/></button></div><div className="review-body"><div className="scan-preview"><div className="fake-scan"><Crest/><h3>KOLEHIYO NG LUNGSOD NG DASMARIÑAS</h3><span>OFFICIAL STUDENT DOCUMENT</span><div/><div/><div className="short"/><p>Scanned document preview</p></div></div><div className="review-meta"><h3>Student details</h3><dl><div><dt>Student name</dt><dd>{review[0]}</dd></div><div><dt>Student number</dt><dd>{review[1]}</dd></div><div><dt>Program & section</dt><dd>BS Psychology 4A</dd></div><div><dt>Submitted</dt><dd>{review[3]}</dd></div></dl><div className="review-check"><Icon name="shield"/><p><b>Verification reminder</b><span>Confirm the document is complete, readable, and includes all required signatures.</span></p></div><button className="btn btn-success btn-full" onClick={()=>setReview(null)}><Icon name="check"/> Approve & verify</button><div className="reject-section"><label>Rejection remarks</label><p>Select a common issue or enter a specific instruction for the student.</p><div className="remark-chips">{quickRemarks.map(text=><button key={text} className={remark===text?'selected':''} onClick={()=>setRemark(text)}>{text}</button>)}</div><textarea rows={3} value={remark} onChange={e=>setRemark(e.target.value)} placeholder="Add or customize coordinator remarks..."/><button className="btn btn-danger btn-full" disabled={!remark.trim()} onClick={rejectDocument}>Reject Document & Notify Student</button></div></div></div></div></div>}
+    <div className="filterbar"><div className="searchbox"><Icon name="search"/><input placeholder="Search student or ID..." aria-label="Search student or ID"/></div><select aria-label="Filter by status"><option>Status: All</option><option>Pending</option><option>Verified</option><option>Rejected</option></select><select aria-label="Filter by document type"><option>All document types</option></select></div>
+    <section className="panel table-wrap"><table><thead><tr>{['Student','Document Type','Submitted','Status','Action'].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{reviewRows.map(r=><tr key={r[1]}><td><b>{r[0]}</b><small>{r[1]} · BS Psychology 4A</small></td><td>{r[2]}</td><td>{r[3]}</td><td><Badge tone={r[4]==='Verified'?'emerald':r[4]==='Rejected'?'rose':'amber'}>{r[4]}</Badge></td><td><button className="btn btn-small btn-outline" onClick={()=>{setReview(r);setRemark('')}} aria-label={`Review ${r[2]} for ${r[0]}`}><Icon name="eye"/> Review document</button></td></tr>)}</tbody></table></section>
+    {review&&<div className="drawer-wrap"><div className="modal-backdrop" onClick={closeReview}/><div className="review-drawer" role="dialog" aria-modal="true" aria-labelledby="review-title" ref={reviewDialogRef}><div className="drawer-head"><div><span className="eyebrow">DOCUMENT REVIEW</span><h2 id="review-title">{review[2]}</h2></div><button onClick={closeReview} aria-label="Close document review"><Icon name="x"/></button></div><div className="review-body"><div className="scan-preview"><div className="fake-scan"><Crest/><h3>KOLEHIYO NG LUNGSOD NG DASMARIÑAS</h3><span>OFFICIAL STUDENT DOCUMENT</span><div/><div/><div className="short"/><p>Scanned document preview</p></div></div><div className="review-meta"><h3>Student details</h3><dl><div><dt>Student name</dt><dd>{review[0]}</dd></div><div><dt>Student number</dt><dd>{review[1]}</dd></div><div><dt>Program & section</dt><dd>BS Psychology 4A</dd></div><div><dt>Submitted</dt><dd>{review[3]}</dd></div></dl><div className="review-check"><Icon name="shield"/><p><b>Verification reminder</b><span>Confirm the document is complete, readable, and includes all required signatures.</span></p></div><button className="btn btn-success btn-full" onClick={approveDocument}><Icon name="check"/> Approve &amp; verify</button><div className="reject-section"><label htmlFor="rejection-remarks">Rejection remarks</label><p>Select a common issue or enter a specific instruction for the student.</p><div className="remark-chips">{quickRemarks.map(text=><button key={text} className={remark===text?'selected':''} onClick={()=>setRemark(text)}>{text}</button>)}</div><textarea id="rejection-remarks" rows={3} value={remark} onChange={e=>setRemark(e.target.value)} placeholder="Add or customize coordinator remarks..."/><button className="btn btn-danger btn-full" disabled={!remark.trim()} onClick={rejectDocument}>Reject Document & Notify Student</button></div></div></div></div></div>}
   </>
 }
 
@@ -431,7 +483,7 @@ const interns = [
 
 function Deployment() {
   return <><PageHeading title="Intern deployment tracker" sub="Monitor assigned placements, compliance, and practicum hour progress for all interns."/>
-    <div className="filterbar"><div className="searchbox"><Icon name="search"/><input placeholder="Search intern name or email..."/></div><select><option>All HTE companies</option></select><select><option>All deployment statuses</option></select></div>
+    <div className="filterbar"><div className="searchbox"><Icon name="search"/><input placeholder="Search intern name or email..." aria-label="Search intern name or email"/></div><select aria-label="Filter by HTE company"><option>All HTE companies</option></select><select aria-label="Filter by deployment status"><option>All deployment statuses</option></select></div>
     <section className="panel table-wrap"><table><thead><tr>{['Student','Assigned Company','Field of Work','Pre-Deployment','Practicum Hours','Status'].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{interns.map(r=><tr key={r[1]}><td><b>{r[0]}</b><small>{r[1]}</small></td><td>{r[2]}</td><td><Badge tone="slate">{r[3]}</Badge></td><td><Badge tone={r[4].startsWith('8')?'emerald':'amber'}>{r[4]}</Badge></td><td><div className="hours-cell"><b>{r[5]}</b><div><i style={{width:`${parseInt(r[5])/4}%`}}/></div></div></td><td><Badge tone={r[5].startsWith('400')?'emerald':r[5].startsWith('0')?'slate':'blue'}>{r[5].startsWith('400')?'Completed':r[5].startsWith('0')?'Pre-deployment':'Deployed'}</Badge></td></tr>)}</tbody></table></section>
   </>
 }
@@ -441,10 +493,10 @@ function BatchGenerator() {
   return <><PageHeading title="Batch document generator" sub="Create formal endorsements and completion certificates from verified intern records."/>
     <div className="tabs"><button className={mode==='endorsement'?'active':''} onClick={()=>setMode('endorsement')}>Batch Letter of Endorsement</button><button className={mode==='coc'?'active':''} onClick={()=>setMode('coc')}>Certificate of Completion</button></div>
     <div className="generator-grid"><section className="panel generator-controls"><span className="eyebrow">{mode==='endorsement'?'ENDORSEMENT SETUP':'CERTIFICATE SETUP'}</span><h2>{mode==='endorsement'?'Select company & interns':'Select completed interns'}</h2><p>{mode==='endorsement'?'Only interns with all pre-deployment requirements verified are included.':'Interns must have 400 hours and all 3 post-OJT deliverables verified.'}</p>
-      <label>{mode==='endorsement'?'Host Training Establishment':'Completion batch'}<select><option>{mode==='endorsement'?'Metro Dasmariñas Medical Center':'May 2025 Completers'}</option></select></label>
-      <div className="select-list">{(mode==='endorsement'?interns.slice(0,2):interns.slice(4)).map((r,i)=><label key={r[0]}><input type="checkbox" defaultChecked/><div className="avatar small">{r[0].split(' ').map(x=>x[0]).slice(0,2).join('')}</div><span><b>{r[0]}</b><small>{mode==='endorsement'?'All 8 requirements verified':'400 hours · 3/3 deliverables'}</small></span><Badge tone="emerald">Eligible</Badge></label>)}</div>
+      <label>{mode==='endorsement'?'Host Training Establishment':'Completion batch'}<select aria-label={mode==='endorsement'?'Host Training Establishment':'Completion batch'}><option>{mode==='endorsement'?'Metro Dasmariñas Medical Center':'May 2025 Completers'}</option></select></label>
+      <div className="select-list">{(mode==='endorsement'?interns.slice(0,2):interns.slice(4)).map((r,i)=><label key={r[0]}><input type="checkbox" defaultChecked aria-label={`Include ${r[0]}`}/><div className="avatar small">{r[0].split(' ').map(x=>x[0]).slice(0,2).join('')}</div><span><b>{r[0]}</b><small>{mode==='endorsement'?'All 8 requirements verified':'400 hours · 3/3 deliverables'}</small></span><Badge tone="emerald">Eligible</Badge></label>)}</div>
       <button className="btn btn-primary btn-full"><Icon name="file"/> Generate {mode==='endorsement'?'Consolidated Batch Endorsement PDF':'Certificate of Completion PDF'}</button>
-    </section><section className="panel preview-panel"><div className="panel-head"><div><h2>Live document preview</h2><p>Generated from verified records</p></div><button className="icon-button"><Icon name="download"/></button></div><div className="paper formal"><div className="letterhead"><Crest/><div><b>KOLEHIYO NG LUNGSOD NG DASMARIÑAS</b><span>OFFICE OF STUDENT INDUSTRY RELATIONS</span><small>City of Dasmariñas, Province of Cavite</small></div></div><div className="gold-rule"/><h3>{mode==='endorsement'?'LETTER OF ENDORSEMENT':'CERTIFICATE OF COMPLETION'}</h3><p>This is to formally {mode==='endorsement'?'endorse the following Bachelor of Science in Psychology students for their 400-hour practicum at Metro Dasmariñas Medical Center:':'certify that the student named below has satisfactorily completed the prescribed 400-hour practicum program:'}</p><div className="formal-name">{mode==='endorsement'?'1. Maria Clara Santos\n2. Jerome D. Mendoza':'CHRISTINE JOY LIM'}</div><p>Issued this 24th day of May 2025 at Kolehiyo ng Lungsod ng Dasmariñas.</p><div className="signature"><i/><b>MARK JOVEN S. DUMAS</b><span>Student Industry Relations Coordinator</span></div></div></section></div>
+    </section><section className="panel preview-panel"><div className="panel-head"><div><h2>Live document preview</h2><p>Generated from verified records</p></div><button className="icon-button" aria-label="Download generated document"><Icon name="download"/></button></div><div className="paper formal"><div className="letterhead"><Crest/><div><b>KOLEHIYO NG LUNGSOD NG DASMARIÑAS</b><span>OFFICE OF STUDENT INDUSTRY RELATIONS</span><small>City of Dasmariñas, Province of Cavite</small></div></div><div className="gold-rule"/><h3>{mode==='endorsement'?'LETTER OF ENDORSEMENT':'CERTIFICATE OF COMPLETION'}</h3><p>This is to formally {mode==='endorsement'?'endorse the following Bachelor of Science in Psychology students for their 400-hour practicum at Metro Dasmariñas Medical Center:':'certify that the student named below has satisfactorily completed the prescribed 400-hour practicum program:'}</p><div className="formal-name">{mode==='endorsement'?'1. Maria Clara Santos\n2. Jerome D. Mendoza':'CHRISTINE JOY LIM'}</div><p>Issued this 24th day of May 2025 at Kolehiyo ng Lungsod ng Dasmariñas.</p><div className="signature"><i/><b>MARK JOVEN S. DUMAS</b><span>Student Industry Relations Coordinator</span></div></div></section></div>
   </>
 }
 
@@ -477,8 +529,8 @@ function CertificateGenerator({ issuedCocs, issueCocs }: { issuedCocs: Set<strin
       <div><div className="coc-summary-icon"><Icon name="shield"/></div><span><b>Eligible Interns for COC Issuance</b><small>DTR, Narrative Report, and Supervisor Evaluation have all been verified</small></span></div>
       <label className="issued-toggle"><span>View Issued COCs</span><button className={`toggle ${showIssued ? 'on' : ''}`} onClick={() => setShowIssued(!showIssued)}><i/></button></label>
     </div>
-    <section className="panel table-wrap coc-table"><table><thead><tr><th><input type="checkbox" checked={rows.length > 0 && rows.every(student => selected.has(student.name))} onChange={e => setSelected(e.target.checked ? new Set(rows.map(student => student.name)) : new Set())}/></th>{['Student','Assigned HTE Company','Completion Record','Post-OJT Verification','COC Status','Action'].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>
-      {rows.map(student => <tr key={student.id}><td><input type="checkbox" checked={selected.has(student.name)} onChange={() => toggleStudent(student.name)}/></td><td><b>{student.name}</b><small>{student.id} · BS Psychology</small></td><td><b>{student.company}</b><small>{student.field}</small></td><td><b>400 / 400 hours</b><small>Completed {student.completed}</small></td><td><Badge tone="emerald"><Icon name="check" size={12}/> All 3 Post-OJT Deliverables Verified — Ready for COC</Badge></td><td><Badge tone={issuedCocs.has(student.name) ? 'emerald' : 'amber'}>{issuedCocs.has(student.name) ? 'COC Issued' : 'Ready to Issue'}</Badge></td><td><button className="btn btn-small btn-outline" onClick={() => setPreview(student)}><Icon name="eye"/> {issuedCocs.has(student.name) ? 'Preview COC' : 'Generate & Preview COC'}</button></td></tr>)}
+    <section className="panel table-wrap coc-table"><table><thead><tr><th><input type="checkbox" aria-label="Select all eligible interns" checked={rows.length > 0 && rows.every(student => selected.has(student.name))} onChange={e => setSelected(e.target.checked ? new Set(rows.map(student => student.name)) : new Set())}/></th>{['Student','Assigned HTE Company','Completion Record','Post-OJT Verification','COC Status','Action'].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>
+      {rows.map(student => <tr key={student.id}><td><input type="checkbox" aria-label={`Select ${student.name}`} checked={selected.has(student.name)} onChange={() => toggleStudent(student.name)}/></td><td><b>{student.name}</b><small>{student.id} · BS Psychology</small></td><td><b>{student.company}</b><small>{student.field}</small></td><td><b>400 / 400 hours</b><small>Completed {student.completed}</small></td><td><Badge tone="emerald"><Icon name="check" size={12}/> All 3 Post-OJT Deliverables Verified — Ready for COC</Badge></td><td><Badge tone={issuedCocs.has(student.name) ? 'emerald' : 'amber'}>{issuedCocs.has(student.name) ? 'COC Issued' : 'Ready to Issue'}</Badge></td><td><button className="btn btn-small btn-outline" onClick={() => setPreview(student)}><Icon name="eye"/> {issuedCocs.has(student.name) ? 'Preview COC' : 'Generate & Preview COC'}</button></td></tr>)}
       {!rows.length && <tr><td colSpan={7}><div className="empty-state"><Icon name="file" size={28}/><b>{showIssued ? 'No COCs have been issued yet' : 'All eligible certificates have been issued'}</b><span>Use the filter above to switch certificate records.</span></div></td></tr>}
     </tbody></table></section>
     <div className="compliance-note"><Icon name="shield"/><div><b>Controlled certificate issuance</b><span>Each confirmed certificate creates a COC_ISSUED entry in the immutable audit trail and unlocks the student copy.</span></div><Badge tone="emerald">Verified records only</Badge></div>
@@ -495,17 +547,17 @@ function ActivityTable({compact=false,cocIssued=false}:{compact?:boolean;cocIssu
 function AuditLogs({ cocIssued }: { cocIssued: boolean }) {
   return <><PageHeading title="Audit logs & reports" sub="Read-only activity trail maintained for RA 10173 and ISO 15489-1 compliance." action={<button className="btn btn-outline"><Icon name="download"/> Export audit report</button>}/>
     <div className="compliance-note"><Icon name="shield"/><div><b>Compliance record integrity enabled</b><span>Activity records are immutable and retained according to institutional policy.</span></div><Badge tone="emerald">RA 10173 · ISO 15489-1</Badge></div>
-    <div className="filterbar"><div className="searchbox"><Icon name="search"/><input placeholder="Search user, action, or record..."/></div><select><option>All action types</option></select><input type="date"/></div>
+    <div className="filterbar"><div className="searchbox"><Icon name="search"/><input placeholder="Search user, action, or record..." aria-label="Search audit log"/></div><select aria-label="Filter by action type"><option>All action types</option></select><input type="date" aria-label="Filter from date"/></div>
     <section className="panel"><ActivityTable cocIssued={cocIssued}/></section>
   </>
 }
 
-function AdminPortal({setRole,onReject,issuedCocs,issueCocs}:{setRole:(r:Role)=>void;onReject:(document:string,remarks:string)=>void;issuedCocs:Set<string>;issueCocs:(names:string[])=>void}) {
+function AdminPortal({setRole,onReview,onReject,issuedCocs,issueCocs}:{setRole:(r:Role)=>void;onReview:(document:string,decision:'Verified'|'Rejected',remarks?:string)=>void;onReject:(document:string,remarks:string)=>void;issuedCocs:Set<string>;issueCocs:(names:string[])=>void}) {
   const [active,setActive]=useState(0)
   return <Shell role="admin" setRole={setRole} active={active} setActive={setActive}>
     {active===0&&<AdminDashboard go={setActive}/>}
     {active===1&&<CompaniesAdmin/>}
-    {active===2&&<VerificationQueue onReject={onReject}/>}
+    {active===2&&<VerificationQueue onReview={onReview} onReject={onReject}/>}
     {active===3&&<Deployment/>}
     {active===4&&<BatchGenerator/>}
     {active===5&&<CertificateGenerator issuedCocs={issuedCocs} issueCocs={issueCocs}/>}
@@ -518,7 +570,7 @@ export default function App() {
   const [preDocs,setPreDocs]=useState<DocRecord[]>(initialPreDocs)
   const [postDocs,setPostDocs]=useState<DocRecord[]>(initialPostDocs)
   const [issuedCocs,setIssuedCocs]=useState<Set<string>>(new Set())
-  const rejectStudentDocument = (document: string, remarks: string) => {
+  const applyReview = (document: string, decision: 'Verified' | 'Rejected', remarks?: string) => {
     const aliases: Record<string,string> = {
       'Signed Letter of Intent': 'Signed Letter of Intent (LOI)',
       'Medical Clearance': 'Medical Clearance / Health Certificate',
@@ -527,12 +579,15 @@ export default function App() {
       'Parent Consent Form': "Parent's / Guardian's Consent Form (Signed)",
     }
     const target = aliases[document] || document
-    setPreDocs(preDocs.map(doc => doc.name === target ? { ...doc, status: 'Rejected', remarks } : doc))
+    setPreDocs(docs => docs.map(doc => doc.name === target
+      ? { ...doc, status: decision, remarks: decision === 'Rejected' ? remarks : undefined }
+      : doc))
   }
+  const rejectStudentDocument = (document: string, remarks: string) => applyReview(document, 'Rejected', remarks)
   const issueCocs = (names: string[]) => setIssuedCocs(current => new Set([...current, ...names]))
   return role==='login'
     ? <Login setRole={setRole}/>
     : role==='student'
       ? <StudentPortal setRole={setRole} preDocs={preDocs} setPreDocs={setPreDocs} postDocs={postDocs} setPostDocs={setPostDocs} cocIssued={issuedCocs.has(currentStudent.name)}/>
-      : <AdminPortal setRole={setRole} onReject={rejectStudentDocument} issuedCocs={issuedCocs} issueCocs={issueCocs}/>
+      : <AdminPortal setRole={setRole} onReview={applyReview} onReject={rejectStudentDocument} issuedCocs={issuedCocs} issueCocs={issueCocs}/>
 }
