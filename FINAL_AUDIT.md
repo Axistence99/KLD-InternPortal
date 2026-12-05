@@ -4,7 +4,8 @@
 **Commit audited:** `fbde9ca` (baseline) → fixes applied in this pass
 **Date:** 2026-12-06
 **Scope:** the whole repository — 44 source/config files, 2,942 lines of TypeScript/TSX/CSS
-**Live:** https://world-dash-two.github.io/KLD-OJT/
+**Live:** https://world-dash-two.github.io/KLD-OJT/ — deploy **#13 SUCCESS**, commit `40e2388`,
+bundle `index-CCOYxOv-.js`
 
 ---
 
@@ -273,6 +274,9 @@ production build (`vite preview`, which serves the CSP).
 | Drawer label contrast | `#475569` on `#ffffff` at 13px — passes AA |
 | Smallest rendered text | **11px** (was 5px), measured on every leaf text node |
 | Coordinator nav fit at 1440px | 7 tabs, **0px overflow** (was 337px after the type change) |
+
+**Also verified against the deployed site** (not just local): login and dashboard axe-clean, 7
+coordinator tabs with 0 px overflow, smallest content text 11 px, 0 console errors.
 
 **Not covered, and not claimed:** Firefox, Safari, real iOS/Android hardware (mobile checks are
 Chromium device-metrics emulation), print/PDF output inspected visually, or any backend
