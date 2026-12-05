@@ -61,10 +61,6 @@ jobs:
         with:
           path: './dist'
 
-        if: steps.pages-source.outputs.build_type != 'workflow'
-        run: |
-          echo "::notice::Production build verified. Pages source is set to a branch (gh-pages), so Actions deploy is skipped. Switch Settings > Pages > Source to 'GitHub Actions' to auto-deploy from main."
-
   deploy:
     if: needs.build.outputs.pages_build_type == 'workflow'
     environment:
