@@ -245,7 +245,7 @@ the only place students open them; the coordinator's certificate page imports th
 ### `src/index.css` (230 lines)
 
 Two layers in one file:
-1. **Base layer** — `@import './fonts.css'` (self-hosted Manrope/Newsreader, no external request) and `tailwindcss`, then ~200 hand-written rules for every component class (`.login-shell`, `.sidebar`, `.requirement-row`, `.certificate-sheet`, `.modal`, …), including responsive breakpoints at 1100/800/700/560 px and two `@media print` blocks.
+1. **Base layer** — `@import './fonts.css'` (self-hosted Manrope/Newsreader, no external request) and `tailwindcss`, then ~200 hand-written rules for every component class (`.login-shell`, `.sidebar`, `.requirement-row`, `.certificate-sheet`, `.modal`, …), including two `@media print` blocks and a final responsive layer (see *Responsive behaviour* below).
 2. **"KLD civic-academic redesign" layer** — a later set of overrides that restyles the same classes (serif headings, dark-green rail, square corners, grid-textured background), plus an added typography/contrast pass at the end of the file.
 
 **Cascade warning:** because the redesign layer comes *after* the base layer, the last matching rule wins. Add new global rules at the end, or scope them narrowly — a same-specificity rule added earlier will be silently overridden.
@@ -555,6 +555,34 @@ Deployment runs from `main`. Work committed to `chua` (or `ong`) is not deployed
   git config user.name  "zenitychu"
   git config user.email "jantzen.chua@cvsu.edu.ph"
   ```
+
+### Responsive behaviour
+
+The stylesheet is desktop-first, and several early media queries were dead: base
+rules appearing *later* in the file re-asserted the desktop layout at narrow
+widths. The final block of `src/index.css` is therefore an appended layer that
+re-composes each area for its available width. It sits last deliberately — moving
+it up will re-introduce the conflicts it fixes.
+
+| Width | Layout |
+| --- | --- |
+| ≤360 px | KPI board 2 compact tracks, certificate scaled to 0.34 |
+| ≤480 px | short tab labels, stacked login steps, hidden placement pill, role caption hidden |
+| ≤560 px | single-column card grids, requirement cards on two rows, 10 px captions |
+| ≤700 px | dashboard boards collapse, action-centre rows wrap, dialogs fit the viewport |
+| ≤800 px | sidebar becomes an off-canvas drawer, 44 px touch targets, 16 px inputs |
+| ≤900 px | `.admin-overview` collapses (its base rule appears at the end of the sheet) |
+| ≥801 px | sidebar is a horizontal rail; `.main` has no left margin |
+| ≥1800 px | content capped at 1560 px so lines stay readable |
+
+Two implementation notes worth keeping:
+
+- Sheet scaling uses `--s` with matching negative margins. `transform:scale` does
+  not affect layout, so without the negative margins the canvas would keep the
+  800×565 layout box and show dead space below the preview.
+- `overflow-x:clip` is on `html,body` as a backstop. `hidden` is deliberately not
+  used because it would create a scroll container and break the sticky top bar.
+
 
 ---
 
