@@ -1,0 +1,10 @@
+{
+  "description": "Manage BS Psychology OJT placements, requirements, document generation, and verification in one portal for KLD students and coordinators.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
