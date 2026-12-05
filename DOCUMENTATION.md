@@ -54,22 +54,15 @@ Everything below is implemented and reachable in the UI.
 
 ### Login (`Login`)
 
-- **Brand panel imagery.** The left panel uses the official KLD seal (`public/kld-seal.png`,
-  white plate keyed out to transparency) and a campus photograph (`public/campus-*.jpg`) under a
-  green scrim. The scrim is a `linear-gradient` over `background-image`, not an overlay element,
-  so the contrast of the white headline text stays constant across crop positions. At ≤800 px
-  the panel is hidden entirely and the form takes the full width.
-- Email validation: an input longer than 4 characters that does not end in `@kld.edu.ph` is
-  rejected (inline error, `aria-invalid`, `aria-describedby`). The **Sign in button stays
-  enabled** — disabling it would hide the reason, so pressing it explains the situation
-  instead (see below).
-- Password field with a working reveal toggle (`aria-pressed`, swaps the input type).
-- "Remember me" checkbox and a "Forgot password?" control that opens a notice: password
-  reset needs the institutional identity provider, which this build does not include.
-- **Sign in** is not wired to any auth server. Pressing it opens a notice explaining that
-  and a status line points at Quick demo access; it is never silently inert.
-- Two **quick demo access** buttons (labelled *Start here*) that jump straight to the
-  student or coordinator portal. They are the only way in.
+- **Single centred card.** One card over the campus photograph, centred on both axes at every
+  width. There is no marketing column: the old left-hand panel (headline, onboarding steps,
+  practicum-hours callout, institution footer) was removed. What remains is the seal, a title,
+  two fields, sign in, and the two demo-access buttons.
+- **Imagery.** The seal (`public/kld-seal.png`, white plate keyed out to transparency) sits above
+  the title. The campus photograph (`public/campus-*.jpg`) is the page background under a green
+  `linear-gradient` scrim on the same element, so headline contrast is stable at any crop.
+- **Copy is deliberately sparse.** No permanent hint line under the email field — the
+  `@kld.edu.ph` error only appears while the value is actually wrong.
 
 ### Role switcher (`RoleSwitcher`)
 - A pill in the header (and on the login screen) that switches between Login Screen, Student Portal and Coordinator Portal. This is a demo control, not a security boundary.
