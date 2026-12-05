@@ -14,7 +14,15 @@ A Vite development server is **already running** on `$PORT` (default 8443). You 
 This is the canonical project structure. Start with task-relevant files below. Only follow imports or inspect other files when required, when a documented path is missing, or when the repository contradicts this guide.
 
 - `src/main.tsx` - React entrypoint; imports `src/index.css` and mounts `src/App.tsx` into the `#root` element
-- `src/App.tsx` - Primary application component and the usual starting point for UI work
+- `src/App.tsx` - Root component: owns all application state (current role, requirement lists, issued certificates) and renders the login screen or one of the two portals
+- `src/types.ts` - Shared types (`Role`, `DocumentRecord`, `Company`, `CertificateStudent`, …)
+- `src/data/mockData.ts` - Every seed dataset and UI constant; no data is fetched or persisted
+- `src/lib/documentDisplay.ts` - Pure helpers for status tones/labels, hour maths and initials
+- `src/hooks/useDialog.ts` - Shared modal behaviour (focus trap, Escape to close, focus restore)
+- `src/components/` - `primitives.tsx` (Icon, Crest, Badge), `shared.tsx` (PageHeading, Kpi, ToggleSwitch), `Shell.tsx` (nav chrome), `RoleSwitcher.tsx`
+- `src/portals/LoginPage.tsx` - Sign-in screen
+- `src/student/` - `StudentPortal.tsx` router plus one file per screen (CompanySelectionPage, DocumentsPage, RequirementsPage)
+- `src/admin/` - `AdminPortal.tsx` router plus one file per screen (AdminDashboardPage, CompaniesAdminPage, VerificationQueuePage, DeploymentPage, BatchGeneratorPage, CertificateGeneratorPage, AuditLogsPage, ActivityTable)
 - `src/index.css` - Global CSS entrypoint and Tailwind CSS v4 import
 - `index.html` - Vite HTML shell containing the `#root` element and loading `src/main.tsx`
 - `package.json` - Project dependencies and the Vite build, development, preview, and formatting scripts

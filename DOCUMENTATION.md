@@ -128,9 +128,38 @@ Verified against `package.json` and the installed lockfile.
 │   └── .nojekyll                 Keeps GitHub Pages from ignoring _-prefixed files
 └── src/
     ├── main.tsx                  React entrypoint (StrictMode)
-    ├── App.tsx                   Entire application: 25 components + all mock data
+    ├── App.tsx                   Root: owns the three pieces of app state, picks the portal
     ├── index.css                 Tailwind import + all hand-written component CSS
-    └── vite-env.d.ts             Single-line Vite client type reference
+    ├── vite-env.d.ts             Single-line Vite client type reference
+    ├── types.ts                  All shared types (Role, DocumentRecord, Company, …)
+    ├── data/
+    │   └── mockData.ts           Every seed dataset and UI constant in one place
+    ├── lib/
+    │   └── documentDisplay.ts    Pure helpers: tone/label mapping, hour maths, initials
+    ├── hooks/
+    │   └── useDialog.ts          Focus trap, Escape-to-close, focus restore
+    ├── components/
+    │   ├── primitives.tsx        Icon, Crest, Badge
+    │   ├── shared.tsx            PageHeading, Kpi, ToggleSwitch
+    │   ├── RoleSwitcher.tsx      Demo role pill + menu
+    │   └── Shell.tsx             Nav rail, breadcrumb, notifications, profile
+    ├── portals/
+    │   └── LoginPage.tsx         Sign-in screen
+    ├── student/
+    │   ├── StudentPortal.tsx     Student page router
+    │   ├── CompanySelectionPage.tsx
+    │   ├── DocumentsPage.tsx     Templates, LOI builder, CertificateSheet + CertificateModal
+    │   └── RequirementsPage.tsx  Requirement checklist + re-upload dialog
+    └── admin/
+        ├── AdminPortal.tsx       Coordinator page router + AdminPage index map
+        ├── AdminDashboardPage.tsx
+        ├── CompaniesAdminPage.tsx
+        ├── VerificationQueuePage.tsx
+        ├── DeploymentPage.tsx
+        ├── BatchGeneratorPage.tsx
+        ├── CertificateGeneratorPage.tsx
+        ├── AuditLogsPage.tsx
+        └── ActivityTable.tsx     Shared by the dashboard and the audit page
 ```
 
 ### Repository layout note
@@ -141,49 +170,75 @@ Verified against `package.json` and the installed lockfile.
 
 ## Important files and responsibilities
 
-### `src/App.tsx` (593 lines) — the whole application
+### `src/App.tsx` — root component and application state
 
-One module containing every component, type and mock dataset. There are no other source modules and no `src/components/` directory.
-
-**Types:** `Role` (`'login' | 'student' | 'admin'`), `IconName`, `Company`, `CertificateStudent`, `DocRecord`.
-
-**Shared primitives**
-| Symbol | Responsibility |
-|---|---|
-| `Icon` | Renders one of 20 inline SVG icons from the `paths` record |
-| `Crest` | KLD crest mark (CSS clip-path) |
-| `Badge` | Tone-coloured status pill |
-| `useDialog` | Shared dialog behaviour: Escape to close, Tab focus trap, focus restore to trigger |
-| `RoleSwitcher` | Demo role pill + dropdown menu |
-| `Shell` | App chrome: sidebar/top rail, nav list, notification menu, profile |
-| `PageHeading` | Page title block with eyebrow and optional action |
-| `Kpi` | Dashboard metric card |
-
-**Login and student:** `Login`, `CompanySelection`, `CertificateSheet`, `CertificateModal`, `Documents`, `Requirements`, `StudentPortal`.
-
-**Coordinator:** `AdminDashboard`, `CompaniesAdmin`, `VerificationQueue`, `Deployment`, `BatchGenerator`, `CertificateGenerator`, `ActivityTable`, `AuditLogs`, `AdminPortal`.
-
-**Root:** `App` — owns all state and renders one of the three portals.
-
-**Data constants (mock):** `initialCompanies`, `initialPreDocs`, `initialPostDocs`, `currentStudent`, `cocEligibleInterns`, `companyRows`, `reviewRows`, `interns`, `studentNav`, `adminNav`, `roleLabels`, `paths`.
-
-### State ownership
-
-All mutable state is lifted into `App` and passed down:
+A small root: it holds the three pieces of mutable state, decides which portal to render, and
+hosts the one piece of cross-portal business logic.
 
 | State | Type | Purpose |
 |---|---|---|
 | `role` | `Role` | Which top-level view is shown |
-| `preDocs` | `DocRecord[]` | 8 pre-deployment requirements (mutable, shared with the coordinator queue) |
-| `postDocs` | `DocRecord[]` | 3 post-OJT deliverables |
-| `issuedCocs` | `Set<string>` | Names of interns whose Certificate of Completion has been issued |
+| `preDeploymentDocuments` | `DocumentRecord[]` | 8 pre-deployment requirements, shared with the coordinator queue |
+| `postOjtDocuments` | `DocumentRecord[]` | 3 post-OJT deliverables |
+| `issuedCertificates` | `Set<string>` | Intern names whose certificate has been issued |
 
-Plus per-component local state: `active` page index, filter/search strings, dialog visibility, form fields.
+Handlers exposed to the portals:
+- `recordReviewDecision(document, decision, remarks?)` — the single write path for verification verdicts. Translates the coordinator queue's document label into the student record name via `QUEUE_TO_REQUIREMENT_LABEL`, then updates `preDeploymentDocuments`. Used by both approve and reject.
+- `issueCertificates(studentNames)` — adds names to `issuedCertificates`.
 
-`App` exposes two handlers:
-- `applyReview(document, decision, remarks?)` — the single write path for verification decisions. Maps coordinator-facing document labels to student record names via an alias table, then updates `preDocs`.
-- `rejectStudentDocument(document, remarks)` — thin wrapper over `applyReview`.
-- `issueCocs(names)` — adds names to `issuedCocs`.
+### `src/types.ts`
+
+Every shared type: `Role`, `PortalRole`, `IconName`, `BadgeTone`, `DocumentStatus`,
+`ReviewDecision`, `Company`, `DocumentRecord`, `CertificateStudent`, `ReviewQueueRow`,
+`CompanyTableRow`, `InternRow`, `ActivityRow`, `NavItem`.
+
+### `src/data/mockData.ts`
+
+All seed data and UI constants — nothing is fetched, persisted or recomputed. Exports
+`CURRENT_STUDENT`, `INITIAL_COMPANIES`, `INITIAL_PRE_DEPLOYMENT_DOCUMENTS`,
+`INITIAL_POST_OJT_DOCUMENTS`, `COMPANIES_TABLE`, `REVIEW_QUEUE`, `INTERNS`,
+`CERTIFICATE_ELIGIBLE_STUDENTS`, `ACTIVITY_LOG`, `CERTIFICATE_ISSUED_ACTIVITY`,
+`STUDENT_NAV`, `ADMIN_NAV`, `INITIAL_LETTER_FIELDS`, `OFFICIAL_TEMPLATES`,
+`QUICK_REJECTION_REMARKS`, `PLACEMENT_BY_FIELD` and `REQUIRED_PRACTICUM_HOURS`.
+
+Table data uses **named objects** (`ReviewQueueRow`, `InternRow`, …) rather than positional
+tuples, so adding a column does not mean renumbering indices at every call site.
+
+### `src/lib/documentDisplay.ts`
+
+Pure presentation helpers with no React dependency: `documentStatusTone`,
+`documentStatusLabel`, `reviewQueueTone`, `deploymentStatus`, `completionPercent`,
+`initialsOf`, `salutationFor`, `areAllRequirementsVerified`, plus `ROLE_LABELS`.
+Lookup maps (`Record<DocumentStatus, BadgeTone>`) replace nested ternaries.
+
+### `src/hooks/useDialog.ts`
+
+The single modal implementation: moves focus inside when the dialog mounts, cycles Tab
+within it, closes on Escape, restores focus to the trigger on unmount.
+
+It returns a **callback ref**, not an object ref. Dialogs are conditionally rendered, so the
+element does not exist during the first effect; a callback ref is what makes the focus move
+fire when the dialog actually appears. Every dialog must also set `role="dialog"`,
+`aria-modal="true"` and `aria-labelledby`. The `onClose` callback is held in a ref so inline
+arrow functions cannot re-run the effect on every render.
+
+### `src/components/`
+
+- `primitives.tsx` — `Icon` (20 inline SVGs), `Crest`, `Badge`
+- `shared.tsx` — `PageHeading`, `Kpi`, `ToggleSwitch` (switch with `aria-pressed`)
+- `RoleSwitcher.tsx` — demo-only view switcher; not an authorisation boundary
+- `Shell.tsx` — nav rail / drawer, breadcrumb, notification menu, profile block; copy per
+  role is centralised in `WORKSPACE_COPY`
+
+### `src/portals/`, `src/student/`, `src/admin/`
+
+One file per screen, named `<Screen>Page.tsx`, plus a `StudentPortal` / `AdminPortal` router.
+Page indices are **named** rather than numeric: `StudentPage.Requirements`,
+`AdminPage.VerificationQueue`, etc. Each index must match its position in `STUDENT_NAV` /
+`ADMIN_NAV`, which is noted in both router files.
+
+`CertificateSheet` and `CertificateModal` live in `student/DocumentsPage.tsx` because that is
+the only place students open them; the coordinator's certificate page imports them from there.
 
 ### `src/index.css` (230 lines)
 
@@ -469,7 +524,8 @@ Deployment runs from `main`. Work committed to `chua` (or `ong`) is not deployed
 
 ## Development notes
 
-- **Single-module architecture.** `src/App.tsx` deliberately holds all 25 components and all mock data. There is no `src/components/`, no hooks folder, no context. Splitting it is only worth doing when a feature forces it (a router or real persistence), not preemptively.
+- **Module layout.** The app is split by responsibility, not by feature folder: `data/` (seed data), `lib/` (pure helpers), `hooks/` (behaviour), `components/` (chrome and primitives), then one file per screen under `portals/`, `student/` and `admin/`. There is no context and no state library — all shared state still lives in `App`.
+- **Naming conventions.** Screens end in `Page`, the routers are `StudentPortal` / `AdminPortal`, handler props read as verbs (`onChangeRole`, `onReviewDocument`, `onIssueCertificates`), and booleans read as predicates (`isFull`, `hasIssuedCertificate`, `allVisibleSelected`). Table data is modelled as named fields rather than positional tuples.
 - **Tailwind v4, no config file.** Tailwind is imported with `@import 'tailwindcss'` and wired through `@tailwindcss/vite`. There is **no** `tailwind.config.js` or `postcss.config.js`, and none is needed. Use utility classes in JSX; put theme/global CSS in `src/index.css`.
 - **CSS cascade matters.** `src/index.css` has a base layer and a later restyle layer that override the same class names. Also watch selector specificity: `.action-list button>div:nth-child(2)>span` was previously written as `.action-list span`, which silently overrode `.badge-rose` and broke contrast. Prefer scoped selectors over broad descendant ones.
 - **Tailwind layer discipline.** Global element styles belong in `@layer base { … }` so utilities still win; CSS outside any layer beats every layer regardless of specificity.
