@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { PrototypeNotice } from '../components/feedback'
-import { Crest, Icon } from '../components/primitives'
+import { Icon } from '../components/primitives'
 import { RoleSwitcher } from '../components/RoleSwitcher'
 import type { Role } from '../types'
 
@@ -31,7 +31,9 @@ export function Login({ onChangeRole }: { onChangeRole: (role: Role) => void }) 
     <aside className="login-brand" aria-label="About the practicum desk">
       <div className="institution-mark" aria-hidden="true">KLD · DASMARIÑAS · 2003</div>
       <div className="brand-top">
-        <img className="brand-seal" src="/kld-seal.png" alt="" width={112} height={112} decoding="async"/>
+        {/* Files in public/ are not rewritten by Vite, so a bare "/kld-seal.png" would
+            break under the GitHub Pages base (/KLD-OJT/). BASE_URL carries it. */}
+        <img className="brand-seal" src={`${import.meta.env.BASE_URL}kld-seal.png`} alt="" width={112} height={112} decoding="async"/>
         <span>KOLEHIYO NG LUNGSOD NG DASMARIÑAS</span>
       </div>
       <div className="brand-copy">
@@ -53,7 +55,7 @@ export function Login({ onChangeRole }: { onChangeRole: (role: Role) => void }) 
     <main className="login-form-side">
       <RoleSwitcher role="login" onChangeRole={onChangeRole}/>
       <div className="login-card">
-        <div className="mobile-crest"><Crest/></div>
+        <div className="mobile-crest"><img className="brand-seal" src={`${import.meta.env.BASE_URL}kld-seal.png`} alt="" width={64} height={64} decoding="async"/></div>
         <span className="eyebrow">SECURE INSTITUTIONAL ACCESS</span>
         <h2>Enter the practicum desk.</h2>
         <p>Use your KLD identity to manage placement, requirements, and official records.</p>
