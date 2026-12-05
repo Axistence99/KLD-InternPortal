@@ -228,3 +228,277 @@ body{background:#f3f0e8}
 /* Second contrast pass: table cell sub-text, dropzone, summary captions. */
 .table-wrap td>small,.select-list small,.coc-summary small,.certificate-meta small{color:#55605a}
 .dropzone{color:#55605a}
+
+/* ==========================================================================
+   Responsive layer.
+   The rules above were authored desktop-first and several of them are
+   overwritten later in the cascade (`.kpi-grid{1.5fr 1.5fr 1fr 1fr}` lands
+   after the `max-width:1100px` override), so phones received a four-track grid
+   inside a 390px viewport. These blocks sit last on purpose: they re-compose
+   each area for its available width instead of shrinking the desktop layout.
+   ========================================================================== */
+
+/* Nothing may bleed horizontally. `clip` avoids creating a scroll container,
+   which would break `position:sticky` on the top bar. */
+html,body{overflow-x:clip}
+
+/* --- KPI board: 4 tracks only when there is room ------------------------- */
+@media(max-width:1180px){
+  .kpi-grid{grid-template-columns:1fr 1fr!important}
+  .kpi-card{min-height:150px!important}
+}
+@media(max-width:560px){
+  .kpi-grid{grid-template-columns:1fr 1fr!important;gap:9px}
+  .kpi-card{min-height:0!important;padding:13px 12px}
+  .kpi-card:first-child,.kpi-card:nth-child(2){min-height:0!important}
+  .kpi-card:first-child>strong,.kpi-card:nth-child(2)>strong{font-size:27px}
+  .kpi-icon{position:static;width:28px;height:28px;margin-bottom:9px}
+  .kpi-card>span{font-size:7px;letter-spacing:.05em;line-height:1.35}
+}
+
+/* --- Card grids: single column once two would be too narrow -------------- */
+@media(max-width:620px){
+  .company-grid,.generator-grid,.action-list,.requirements{grid-template-columns:1fr!important}
+}
+@media(max-width:1000px){
+  .company-grid{grid-template-columns:1fr!important}
+}
+
+/* --- Page headings ------------------------------------------------------- */
+@media(max-width:700px){
+  .page-heading{min-height:0;padding-bottom:16px;margin-bottom:20px}
+  .page-heading h1{font-size:clamp(24px,7vw,32px);overflow-wrap:break-word}
+  .page-heading .eyebrow{font-size:8px;letter-spacing:.1em}
+  .page-heading>div:last-child{width:100%;flex-wrap:wrap}
+  .page-heading .btn{flex:1 1 auto}
+}
+
+/* --- Header: reclaim the row for the controls that matter ---------------- */
+@media(max-width:900px){
+  .placement-pill span{display:none}
+  .placement-pill{padding:0 9px}
+}
+@media(max-width:480px){
+  .placement-pill{display:none}
+  .role-caption{display:none}
+  .role-pill{max-width:140px}
+  .role-pill>span:not(.role-dot){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .topbar{padding:0 12px}
+  .header-right{gap:8px}
+}
+
+/* --- Forms: keep touch targets usable ----------------------------------- */
+@media(max-width:560px){
+  .filterbar{padding:8px;gap:8px}
+  .filterbar .btn,.searchbox{min-width:100%}
+  .searchbox{height:42px}
+  .input-wrap{height:48px}
+  .btn{min-height:44px}
+  .btn-small{min-height:36px}
+  .modal-form label,.login-card>label{font-size:12px}
+  .login-options{flex-wrap:wrap;gap:10px}
+  .quick-buttons{grid-template-columns:1fr}
+  .quick-buttons button{padding:14px;min-height:56px}
+  .review-meta{grid-template-columns:1fr}
+}
+
+/* Sheet scale is read by the transform below; it must come first. */
+@media(max-width:900px){.certificate-sheet{--s:.78}}
+@media(max-width:700px){.certificate-sheet{--s:.66}}
+@media(max-width:480px){.certificate-sheet{--s:.49}}
+@media(max-width:420px){.certificate-sheet{--s:.42}}
+@media(max-width:360px){.certificate-sheet{--s:.34}}
+
+/* --- Dialogs: never taller or wider than the viewport -------------------- */
+.modal-wrap,.drawer-wrap{overflow-y:auto;padding:16px 0}
+@media(max-width:700px){
+  .modal-wrap,.drawer-wrap{align-items:flex-start;padding:12px 0}
+  .modal{width:calc(100vw - 24px);padding:20px 18px;max-height:calc(100vh - 24px);overflow-y:auto}
+  .modal-actions{position:sticky;bottom:0;background:white;padding-top:12px}
+  .review-drawer{width:100vw!important;max-width:100vw}
+  .certificate-modal{width:calc(100vw - 16px);max-height:calc(100vh - 16px)}
+  .certificate-canvas{padding:8px;overflow:auto}
+  /* The sheet is a fixed 800x565mm-proportioned document. Scale it to the
+     canvas width and pull the reclaimed layout box back with negative margins,
+     so the preview neither scrolls sideways nor leaves dead space below. */
+  .certificate-sheet{width:800px;transform:scale(var(--s,.88));transform-origin:top left;
+    margin-right:calc(-800px * (1 - var(--s,.88)));margin-bottom:calc(-565px * (1 - var(--s,.88)))}
+  .certificate-actions{flex-direction:column;align-items:stretch;gap:8px}
+  .certificate-actions .btn{width:100%}
+}
+
+/* --- Tables: afford an explicit scroll rather than clipping ------------- */
+@media(max-width:800px){
+  .table-wrap{position:relative;overscroll-behavior-x:contain}
+  .table-wrap table{min-width:640px}
+  .coc-table table{min-width:760px}
+  .table-wrap th,.table-wrap td{padding:11px 10px}
+}
+@media(max-width:560px){
+  .table-wrap table{min-width:560px}
+  .table-wrap td,.table-wrap th{font-size:8px;padding:10px 8px}
+}
+
+/* --- Long words must not force the layout wider ------------------------- */
+.sidebar nav button,.page-heading h1,.company-card h3,.coc-card-copy b,
+.requirement-name>span,.template-row b,.action-list b,.notification-menu b,
+.kpi-card>span,.badge,.certificate-sheet b{overflow-wrap:break-word}
+
+/* --- Sidebar drawer on phones and small tablets ------------------------- */
+@media(max-width:800px){
+  .sidebar{width:min(288px,84vw)}
+  .sidebar nav button{min-height:46px}
+  .sidebar-profile{padding:13px 14px}
+}
+
+/* --- Ultra-wide: stop the board from stretching into unreadable lines --- */
+@media(min-width:1800px){
+  .content{max-width:1560px}
+  .kpi-card{min-height:186px}
+}
+
+/* Late base rules re-assert the two-column boards below the breakpoint that
+   was meant to collapse them (.admin-overview at the end of the sheet undoes
+   the earlier max-width:800px rule). Collapse here, where nothing follows. */
+@media(max-width:900px){
+  .two-col,.admin-overview{grid-template-columns:1fr!important}
+}
+
+/* Action-centre rows: the trailing badge and chevron need their own line
+   once the row is too narrow to hold the label beside them. */
+@media(max-width:700px){
+  .action-list button{flex-wrap:wrap;padding:14px 15px;gap:10px}
+  .action-list button>div:nth-child(2){flex:1 1 100%}
+  .action-list button>.badge{order:3}
+  .action-list button>svg{order:4;margin-left:auto}
+  .feed-icon{width:30px;height:30px}
+  .panel-head{padding:14px 15px}
+  .panel-head h2{font-size:15px}
+  .bar-stat{padding:10px 15px}
+}
+
+/* Notification and role menus must not exceed the viewport on small screens. */
+@media(max-width:480px){
+  .role-menu{width:min(220px,calc(100vw - 24px))}
+  .notification-menu{width:min(320px,calc(100vw - 24px));right:0;left:auto}
+}
+
+/* The requirement checklist becomes a two-line card; the file row and action
+   button were still competing for one line at 320px. */
+@media(max-width:560px){
+  .requirement-item .requirement-row{grid-template-columns:1fr!important;min-height:0;gap:10px}
+  .requirement-item .requirement-row>div{grid-column:1!important;justify-self:stretch!important}
+  .requirement-item .requirement-row>div:last-child .btn{width:100%}
+  .requirement-item .requirement-name{grid-column:1!important}
+  .rejection-callout{margin:0 12px 12px;padding:11px}
+  .file-link{gap:8px}
+  .file-link>div{min-width:0}
+  .file-link b,.file-link small{overflow-wrap:anywhere}
+}
+
+/* Cards that lay out their own grid need to fall back to a single column. */
+@media(max-width:560px){
+  .company-card{display:block!important}
+  .company-card .slot-info{border-left:0;padding-left:0;border-top:1px solid #dedbd2;padding-top:12px;margin:12px 0}
+  .coc-student-card{display:flex!important;flex-direction:column;align-items:flex-start;gap:12px}
+  .coc-card-actions{width:100%;justify-self:stretch}
+  .coc-card-actions>div{width:100%;flex-direction:column}
+  .coc-card-actions .btn{width:100%}
+}
+
+/* Login: the overlaid access desk needs to become a stacked page on phones. */
+@media(max-width:480px){
+  .login-form-side{padding:88px 18px 32px}
+  .login-card h2{font-size:30px}
+  .login-card>p{margin-bottom:20px}
+  .login-steps{flex-direction:column;gap:12px}
+  .login-steps>div{width:100%}
+  .login-steps i{display:none}
+  .hours-callout{margin:28px 0 24px;gap:14px}
+}
+
+
+/* The 700px block above sets `.certificate-sheet{width:700px}` after the scale
+   rules, so the sheet never received its --s value. Pin the width for phones
+   and re-assert the transform here, where nothing can override it. */
+@media(max-width:800px){
+  .certificate-sheet{width:800px!important;transform:scale(var(--s,.6))!important;transform-origin:top left!important;
+    margin-right:calc(-800px * (1 - var(--s,.6)))!important;margin-bottom:calc(-565px * (1 - var(--s,.6)))!important}
+}
+
+/* Tab strips scroll, but they must look scrollable rather than truncated. */
+@media(max-width:560px){
+  .tabs{gap:16px;padding-bottom:2px;-webkit-overflow-scrolling:touch}
+  .tabs button{font-size:9px;padding:0 2px;flex:0 0 auto}
+  .tabs button i{font-size:8px;padding:1px 4px}
+}
+
+/* Requirement cards: at phone width the badge and the action button were
+   stacking into three separate rows. Put them on one line beside the status. */
+@media(max-width:560px){
+  .requirement-item .requirement-row{grid-template-columns:1fr auto!important;gap:10px 8px}
+  .requirement-item .requirement-name{grid-column:1/3!important}
+  .requirement-item .requirement-row>div:nth-child(2){grid-column:1/3!important}
+  .requirement-item .requirement-row>div:nth-child(3){grid-column:1!important;justify-self:start!important}
+  .requirement-item .requirement-row>div:nth-child(4){grid-column:2!important;justify-self:end!important}
+  .requirement-item .requirement-row>div:nth-child(4) .btn,
+  .requirement-item .requirement-row>div:nth-child(4) .icon-button{width:auto}
+  .requirement-item .requirement-row{min-height:0}
+  .file-link{width:100%}
+}
+
+/* Tab labels are long; abbreviate the two known labels at phone width rather
+   than letting the strip run off the edge. */
+@media(max-width:480px){
+  .tabs{height:auto;min-height:44px;align-items:stretch}
+  .tabs button{display:flex;align-items:center;justify-content:center;line-height:1.25;padding:6px 2px}
+}
+.tab-label-short{display:none}
+@media(max-width:480px){
+  .tab-label{display:none}
+  .tab-label-short{display:inline}
+  .tabs{gap:8px}
+  .tabs button{flex:1 1 0;min-width:0}
+}
+
+/* Touch targets: the hamburger, close button, icon buttons and file links were
+   all below the 44x44 minimum on phones, and several captions sat at 7px. */
+@media(max-width:800px){
+  .mobile-menu{width:44px;height:44px;border-radius:6px;margin-left:-10px}
+  .mobile-close{width:40px;height:40px;font-size:14px}
+  .bell{width:40px;height:40px}
+  .icon-button{width:44px;height:44px}
+  .file-link{min-height:44px;padding:6px 0}
+  .role-pill{height:40px;padding:0 12px}
+  .btn-small{min-height:40px}
+  /* captions that had shrunk to 7-8px */
+  .file-link small,.table-wrap td>small,.page-number,
+  .requirement-name>b,.certificate-meta small,.brand-foot{font-size:10px!important}
+  .file-link>div,.pdf-icon{font-size:9px!important}
+  .eyebrow{font-size:9px!important}
+  .badge{font-size:9px!important}
+  .sidebar-profile b{font-size:11px}
+  .sidebar-profile span{font-size:10px}
+  .sidebar nav button{font-size:11px;min-height:48px}
+  .sidebar-help b{font-size:11px}
+  .sidebar-help span{font-size:10px}
+}
+
+/* `.icon-button{width:auto}` in the print/base layer keeps overriding the tap
+   target; pin a square here so the eye buttons are not 20px wide. */
+@media(max-width:800px){
+  .icon-button{width:44px!important;min-width:44px!important;flex:0 0 auto}
+}
+
+/* Login controls: the password reveal, the remember checkbox and the
+   forgot-password link were all below the minimum tap size. */
+@media(max-width:800px){
+  .input-wrap{height:50px;padding:0 10px}
+  .input-wrap button{width:44px;height:44px;display:grid;place-items:center;margin-right:-8px}
+  .input-wrap input{font-size:16px}          /* prevents iOS zoom-on-focus */
+  .login-options{font-size:12px;align-items:center;gap:12px}
+  .login-options label{min-height:44px;align-items:center;padding-right:6px}
+  .login-options input[type=checkbox]{width:18px;height:18px;flex:0 0 auto}
+  .login-options button,.text-btn{min-height:44px;display:inline-flex;align-items:center;font-size:12px}
+  .validation{font-size:11px}
+}

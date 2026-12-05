@@ -96,10 +96,10 @@ export function RequirementsPage({ preDeploymentDocuments, onChangePreDeployment
 
     <div className="tabs">
       <button className={tab === 'pre-deployment' ? 'active' : ''} onClick={() => setTab('pre-deployment')} aria-pressed={tab === 'pre-deployment'}>
-        Pre-Deployment Requirements <i>{preDeploymentDocuments.length}</i>
+        <span className="tab-label">Pre-Deployment Requirements</span><span className="tab-label-short">Pre-Deployment</span> <i>{preDeploymentDocuments.length}</i>
       </button>
       <button className={tab === 'post-ojt' ? 'active' : ''} onClick={() => setTab('post-ojt')} aria-pressed={tab === 'post-ojt'}>
-        Post-OJT Deliverables <i>{postOjtDocuments.length}</i>
+        <span className="tab-label">Post-OJT Deliverables</span><span className="tab-label-short">Post-OJT</span> <i>{postOjtDocuments.length}</i>
       </button>
     </div>
 
