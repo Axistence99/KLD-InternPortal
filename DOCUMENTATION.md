@@ -1,0 +1,524 @@
+# KLD-OJT — Practicum Desk
+
+A single-page web application ("Practicum Desk") for managing the BS Psychology On-the-Job Training (OJT) practicum at Kolehiyo ng Lungsod ng Dasmariñas (KLD). It presents three role-based surfaces — an institutional login screen, a student portal, and a coordinator portal — covering placement selection, requirement uploads, document generation and certificate issuance.
+
+> **Current status: front-end prototype with mock data.** There is no backend, no API, no database and no authentication. All records live in React state in the browser and reset on reload. See [Known limitations](#known-limitations) before treating any output as an official record.
+
+This document describes the implementation as it exists in the repository at commit `980a376` (branch `chua`). Every command, file, environment variable and limitation below was verified against the code.
+
+---
+
+## Table of contents
+
+1. [Project overview](#project-overview)
+2. [Main features](#main-features)
+3. [Technology stack](#technology-stack)
+4. [Project structure](#project-structure)
+5. [Important files and responsibilities](#important-files-and-responsibilities)
+6. [Installation and setup](#installation-and-setup)
+7. [Environment variables and configuration](#environment-variables-and-configuration)
+8. [How to run the project](#how-to-run-the-project)
+9. [How to build the project](#how-to-build-the-project)
+10. [How to test the project](#how-to-test-the-project)
+11. [API endpoints](#api-endpoints)
+12. [Database structure](#database-structure)
+13. [Deployment](#deployment)
+14. [Development notes](#development-notes)
+15. [Known limitations](#known-limitations)
+
+---
+
+## Project overview
+
+KLD-OJT is a **client-side only** React application. A single page holds three top-level views selected by a demo role switcher:
+
+| View | Description |
+|---|---|
+| **Login** | Institutional cover screen with `@kld.edu.ph` email validation and two "quick demo access" buttons |
+| **Student portal** | Company & slot selection, document templates / Letter of Intent builder, requirement uploads |
+| **Coordinator portal** | Overview dashboard, companies & slots, verification queue, deployment tracker, batch document generator, certificate generator, audit logs |
+
+Navigation is an integer index (`active: number`) into a per-role array of page definitions — there is no router and no URL changes between screens.
+
+The app is built from a Figma Make scaffold and is deployed to GitHub Pages.
+
+---
+
+## Main features
+
+Everything below is implemented and reachable in the UI.
+
+### Login (`Login`)
+- Email validation: input longer than 4 characters that does not end in `@kld.edu.ph` is rejected (inline error, `aria-invalid`, sign-in button disabled).
+- Password field with a reveal button.
+- "Remember me" checkbox and "Forgot password?" control.
+- Two **quick demo access** buttons that jump straight to the student or coordinator portal, bypassing the form.
+
+### Role switcher (`RoleSwitcher`)
+- A pill in the header (and on the login screen) that switches between Login Screen, Student Portal and Coordinator Portal. This is a demo control, not a security boundary.
+
+### Student portal
+- **Company & slot selection** (`CompanySelection`): 6 accredited host training establishments (HTEs) with field of work, total and remaining slots. Live name search, field-of-work filter, "available slots only" toggle. Selecting a placement opens a confirmation dialog and decrements that company's remaining slots in memory. Full companies render as disabled.
+- **Document templates & LOI** (`Documents`):
+  - Certificate of Completion card that is **locked** until the coordinator issues it, then offers preview/download.
+  - Two official template rows (KLD MOA, Parent's/Guardian's Consent Waiver) with download buttons.
+  - **Letter of Intent builder**: five editable fields plus a body paragraph, with a live letter-preview panel rendering the institutional letterhead.
+- **Requirement uploads** (`Requirements`): 8 pre-deployment requirements and 3 post-OJT deliverables. Per-row status (`Verified` / `Pending Review` / `Rejected` / `Not Submitted`), uploaded filename, and a re-upload dialog for rejected items that accepts a file selection and returns the row to `Pending Review`. Rejected rows show the coordinator's remarks.
+
+### Coordinator portal
+- **Overview dashboard** (`AdminDashboard`): four KPI cards, an "action center" list that deep-links to other pages, a "placement by field" bar chart, and a compact activity table.
+- **Companies & slot management** (`CompaniesAdmin`): table of HTEs with quota / occupied / available / status columns and an "Add company" dialog trigger.
+- **Requirement verification queue** (`VerificationQueue`): review drawer showing student details, a document preview placeholder, an **Approve & verify** action, and a reject flow with four quick-remark chips or free-text remarks. **Both decisions write back to the student's requirement list** through a shared alias map.
+- **Intern deployment tracker** (`Deployment`): table of interns with pre-deployment verification count, practicum-hour progress bar and deployment status.
+- **Batch document generator** (`BatchGenerator`): endorsement / certificate mode tabs, an eligibility checklist, and a live formal-document preview.
+- **Certificate of Completion generator** (`CertificateGenerator`): eligible-intern table with per-row and select-all checkboxes, batch issuance, an "issued" filter, and a full certificate preview that can be printed/saved as PDF via the browser.
+- **Audit logs & reports** (`AuditLogs`): read-only activity table with action types, IP addresses and filters.
+
+---
+
+## Technology stack
+
+Verified against `package.json` and the installed lockfile.
+
+**Runtime**
+- React `^19.0.0` and React DOM `^19.0.0` — the only runtime dependencies. No router, no state library, no UI kit, no date library, no PDF library.
+
+**Build and tooling**
+- Vite `^8.1.7` (installed 8.1.7)
+- `@vitejs/plugin-react` `^6.0.0`
+- TypeScript `^5.7.0` (installed 5.9.3), `strict: true`
+- Tailwind CSS `^4.0.0` via `@tailwindcss/vite` `^4.0.0` (installed 4.2.2)
+- `oxfmt` `^0.76.0` — formatter
+- `@types/node`, `@types/react`, `@types/react-dom`
+
+**Toolchain and CI**
+- Node.js **22** and pnpm **10.34.3**, pinned in `.mise.toml` and in the deploy workflow
+- GitHub Actions for build + GitHub Pages deployment
+
+**Fonts** — loaded from Google Fonts via CSS `@import` in `src/index.css`: **Manrope** (UI) and **Newsreader** (display/headings).
+
+---
+
+## Project structure
+
+```
+.
+├── .figma/
+│   ├── README.md                 Figma Make / Code Layers explanation
+│   └── make/
+│       ├── site.json             Title, description, robots + a11y flags (read by vite.config.ts)
+│       ├── dev.json              Which file changes trigger reinstall / restart
+│       ├── deploy.json           { "adapter": "static" }
+│       └── dev, install, format, langserver, deploy, deploy-preview, analyze-routes
+│                                 Shell scripts used by Figma Make
+├── .github/workflows/deploy.yml  CI: build + GitHub Pages deployment
+├── .gitattributes                Git LFS tracking rules (100 patterns)
+├── .gitignore
+├── .mise.toml                    node = "22", npm:pnpm = "10.34.3"
+├── AGENTS.md                     Agent/dev guide for the Figma Make scaffold
+├── CLAUDE.md                     Contains only "@AGENTS.md"
+├── README.md                     Short project readme (see note below)
+├── index.html                    Vite HTML shell with figma:* comment slots
+├── package.json
+├── pnpm-lock.yaml
+├── tsconfig.json
+├── vite.config.ts                Vite config + five custom Figma Make plugins
+├── public/
+│   ├── favicon.png               96×96 PNG
+│   └── .nojekyll                 Keeps GitHub Pages from ignoring _-prefixed files
+└── src/
+    ├── main.tsx                  React entrypoint (StrictMode)
+    ├── App.tsx                   Entire application: 25 components + all mock data
+    ├── index.css                 Tailwind import + all hand-written component CSS
+    └── vite-env.d.ts             Single-line Vite client type reference
+```
+
+### Repository layout note
+
+`AGENTS.md` is written for the Figma Make environment and states that a Vite dev server is *already running* on `$PORT`. That is true inside Figma Make, **not** when you clone the repository — see [How to run the project](#how-to-run-the-project).
+
+---
+
+## Important files and responsibilities
+
+### `src/App.tsx` (593 lines) — the whole application
+
+One module containing every component, type and mock dataset. There are no other source modules and no `src/components/` directory.
+
+**Types:** `Role` (`'login' | 'student' | 'admin'`), `IconName`, `Company`, `CertificateStudent`, `DocRecord`.
+
+**Shared primitives**
+| Symbol | Responsibility |
+|---|---|
+| `Icon` | Renders one of 20 inline SVG icons from the `paths` record |
+| `Crest` | KLD crest mark (CSS clip-path) |
+| `Badge` | Tone-coloured status pill |
+| `useDialog` | Shared dialog behaviour: Escape to close, Tab focus trap, focus restore to trigger |
+| `RoleSwitcher` | Demo role pill + dropdown menu |
+| `Shell` | App chrome: sidebar/top rail, nav list, notification menu, profile |
+| `PageHeading` | Page title block with eyebrow and optional action |
+| `Kpi` | Dashboard metric card |
+
+**Login and student:** `Login`, `CompanySelection`, `CertificateSheet`, `CertificateModal`, `Documents`, `Requirements`, `StudentPortal`.
+
+**Coordinator:** `AdminDashboard`, `CompaniesAdmin`, `VerificationQueue`, `Deployment`, `BatchGenerator`, `CertificateGenerator`, `ActivityTable`, `AuditLogs`, `AdminPortal`.
+
+**Root:** `App` — owns all state and renders one of the three portals.
+
+**Data constants (mock):** `initialCompanies`, `initialPreDocs`, `initialPostDocs`, `currentStudent`, `cocEligibleInterns`, `companyRows`, `reviewRows`, `interns`, `studentNav`, `adminNav`, `roleLabels`, `paths`.
+
+### State ownership
+
+All mutable state is lifted into `App` and passed down:
+
+| State | Type | Purpose |
+|---|---|---|
+| `role` | `Role` | Which top-level view is shown |
+| `preDocs` | `DocRecord[]` | 8 pre-deployment requirements (mutable, shared with the coordinator queue) |
+| `postDocs` | `DocRecord[]` | 3 post-OJT deliverables |
+| `issuedCocs` | `Set<string>` | Names of interns whose Certificate of Completion has been issued |
+
+Plus per-component local state: `active` page index, filter/search strings, dialog visibility, form fields.
+
+`App` exposes two handlers:
+- `applyReview(document, decision, remarks?)` — the single write path for verification decisions. Maps coordinator-facing document labels to student record names via an alias table, then updates `preDocs`.
+- `rejectStudentDocument(document, remarks)` — thin wrapper over `applyReview`.
+- `issueCocs(names)` — adds names to `issuedCocs`.
+
+### `src/index.css` (230 lines)
+
+Two layers in one file:
+1. **Base layer** — `@import` of Google Fonts and `tailwindcss`, then ~200 hand-written rules for every component class (`.login-shell`, `.sidebar`, `.requirement-row`, `.certificate-sheet`, `.modal`, …), including responsive breakpoints at 1100/800/700/560 px and two `@media print` blocks.
+2. **"KLD civic-academic redesign" layer** — a later set of overrides that restyles the same classes (serif headings, dark-green rail, square corners, grid-textured background), plus an added typography/contrast pass at the end of the file.
+
+**Cascade warning:** because the redesign layer comes *after* the base layer, the last matching rule wins. Add new global rules at the end, or scope them narrowly — a same-specificity rule added earlier will be silently overridden.
+
+### `src/main.tsx` (10 lines)
+
+Mounts `<App />` into `#root` inside `React.StrictMode`, importing `index.css` first.
+
+### `index.html` (16 lines)
+
+Minimal Vite shell. `lang`, `<title>` and head/body slots are HTML comments (`<!-- figma:lang -->`, `<!-- figma:title -->`, etc.) that `vite.config.ts` replaces at build time.
+
+### `vite.config.ts` (458 lines)
+
+Vite configuration plus five local plugins:
+
+| Plugin | What it does |
+|---|---|
+| `figmaSiteConfiguration` | Injects `site.json` into the HTML shell: title, description, favicon, robots meta, Open Graph/Twitter tags, optional Google Analytics and bypass links. Emits `robots.txt` when `robots.index` is `false` (it is), and serves it in dev. |
+| `figmaErrorOverlayReplay` | Replays Vite's error overlay after an HMR reconnect. |
+| `figmaReactRefreshBoundaryFallback` | Forces a full reload when a React Fast Refresh boundary is missing, to avoid a stale tree. |
+| `figmaMakeKitPlugin` | Exposes a virtual stories module for `/src/**/*.stories.{ts,tsx,js,jsx}` (no stories exist yet). |
+| `figmaLinkedPackageSourcemaps` | Rewrites sourcemaps for linked packages. |
+
+It also sets the `@` → `./src` alias, dev/preview servers on `0.0.0.0`, `strictPort`, `allowedHosts: ['.e2b.app']`, and `base` resolution (see next section).
+
+### `tsconfig.json`
+
+`strict: true`, `noEmit`, `jsx: react-jsx`, `moduleResolution: bundler`, `paths: { "@/*": ["./src/*"] }`, `types: ["node"]`. `include` covers `src` and `vite.config.ts`.
+
+### `package.json`
+
+Name `figma-make-app`, `private: true`, `type: module`, no runtime deps beyond React. Scripts: `dev`, `build`, `preview`, `format`.
+
+---
+
+## Installation and setup
+
+### Prerequisites
+
+- **Node.js 22** (pinned in `.mise.toml`; the CI workflow also uses Node 22)
+- **pnpm 10.34.3** (`corepack enable` will pick this up from `.mise.toml` / the workflow)
+- Git (Git LFS optional — see below)
+
+### Steps
+
+```bash
+git clone https://github.com/World-Dash-Two/KLD-OJT.git
+cd KLD-OJT
+pnpm install
+pnpm dev
+```
+
+With `.mise.toml` present, `mise install` provisions Node 22 and pnpm 10.34.3 automatically. `pnpm install --frozen-lockfile` is what CI uses.
+
+### Git LFS
+
+`.gitattributes` declares 100 LFS-tracked patterns (`*.png`, `*.jpg`, `*.pdf`, `*.zip`, …). In this repository the only tracked binary, `public/favicon.png`, is currently committed as a **normal 2.4 KB PNG, not an LFS pointer** — cloning works without Git LFS installed. If LFS-tracked assets are added later, run `git lfs install` first and be aware that environments without LFS will receive pointer files instead of real assets.
+
+There are **no required secrets, tokens or API keys** to configure.
+
+---
+
+## Environment variables and configuration
+
+The app itself reads **no** environment variables (`import.meta.env.*` appears nowhere in `src/`). The following are read by `vite.config.ts` and the CI workflow.
+
+### Build/dev variables read by `vite.config.ts`
+
+| Variable | Read by | Effect |
+|---|---|---|
+| `GITHUB_PAGES` | `vite.config.ts` | When `'true'`, sets `base` to `/<repo-name>/` (derived from `GITHUB_REPOSITORY`) so GitHub Pages assets resolve. If the repo name ends in `.github.io`, falls back to `/`. |
+| `GITHUB_REPOSITORY` | `vite.config.ts` | Supplies the repo name for the `base` path above. Set by GitHub Actions automatically. |
+| `FIGMA_PUBLIC_URL` | `vite.config.ts` | If set, overrides `base` with `${FIGMA_PUBLIC_URL}/`. Used by the Figma Make hosting environment. |
+| `PORT` | `vite.config.ts` | Dev and preview server port. **Defaults to `8443`.** |
+| `FIGMA_DEV_SERVER_HOST` | `vite.config.ts` | Dev/preview bind host. Defaults to `0.0.0.0`. |
+
+`strictPort: true` means a busy port fails loudly instead of silently incrementing.
+
+### CI-only variables
+
+| Name | Used in | Purpose |
+|---|---|---|
+| `GITHUB_TOKEN` | `deploy.yml` | Reads the repository's Pages configuration from the GitHub API to detect `build_type` |
+| `github.repository` | `deploy.yml` | Repository slug for that API call |
+
+No `.env` file is read. `.gitignore` excludes `.env*` for future use.
+
+### Site configuration — `.figma/make/site.json`
+
+This file **is** the app's content/metadata configuration. Currently:
+
+```json
+{
+  "title": "KLD Practicum Desk — OJT Portal",
+  "description": "Manage BS Psychology OJT placements, requirements, document generation, and verification in one portal for KLD students and coordinators.",
+  "robots": { "index": false },
+  "accessibility": { "addBypassLinks": false, "ignoreReducedMotion": false }
+}
+```
+
+Effects, as implemented by `figmaSiteConfiguration` in `vite.config.ts`:
+- `title` → `<title>` and `og:title`; `description` → `<meta name="description">` and `og:description`
+- `robots.index: false` → `<meta name="robots" content="noindex, nofollow">` **and** a generated `robots.txt` containing `User-agent: *` / `Disallow: /` (present in `dist/` after a build)
+- `icons.icon` → favicon (defaults to `/favicon.png`); `openGraph.image` → social meta tags (unset)
+- `analytics.googleAnalyticsId` → injects Google Analytics (unset)
+- `customScripts.{headStart,headEnd,bodyStart,bodyEnd}` → injected verbatim (unset)
+- `accessibility.addBypassLinks` → injects skip-link CSS/HTML (off)
+
+Two caveats worth knowing:
+- `accessibility.ignoreReducedMotion` and `accessibility.addBypassLinks` are also written into `.figma/make/site.json`, but **only `addBypassLinks` is read** by `vite.config.ts`; `ignoreReducedMotion` has no effect in this codebase.
+- `vite.config.ts` imports `site.json` at config time, so that file must exist for `pnpm dev` and `pnpm build` to run at all.
+
+### `.figma/make/dev.json`
+
+Controls which changes make Figma Make reinstall dependencies or restart the dev server. `installOn: ["package.json"]`, `restartOn: []`. Application source changes are handled by Vite HMR and are deliberately excluded.
+
+---
+
+## How to run the project
+
+### Development server
+
+```bash
+pnpm dev
+```
+
+- Serves on **`http://localhost:8443`** by default (`PORT` overrides it).
+- Binds to `0.0.0.0`; `strictPort` is on.
+- Hot module replacement is enabled for application source. Changes under `.figma/**` are ignored by the watcher.
+- The `figmaSiteConfiguration` plugin serves `/robots.txt` in dev.
+
+Inside Figma Make, use `.figma/make/dev`, which simply runs `pnpm run dev`.
+
+### Production preview
+
+```bash
+pnpm build
+pnpm preview
+```
+
+`pnpm preview` serves the built `dist/` on the same default port 8443.
+
+---
+
+## How to build the project
+
+```bash
+pnpm build          # vite build → dist/
+```
+
+- Output: `dist/index.html`, `dist/assets/index-<hash>.js`, `dist/assets/index-<hash>.css`, `dist/favicon.png`, `dist/robots.txt`.
+- Last measured bundle: **≈250 kB JS (≈74 kB gzip)** and **≈60 kB CSS (≈14 kB gzip)**.
+- `build.minify` is off and **inline sourcemaps** are emitted only when `mode === 'development'`; a normal build is minified with no sourcemaps.
+- `dist/` is git-ignored and must not be committed.
+- GitHub Pages build (what CI runs):
+  ```bash
+  GITHUB_PAGES=true pnpm build
+  ```
+- Figma Make deploy builds: `.figma/make/deploy` (normal) and `.figma/make/deploy-preview` (`pnpm run build --mode development`, i.e. with sourcemaps).
+
+### Formatting
+
+```bash
+pnpm format          # oxfmt
+```
+
+Note that `oxfmt` here runs with no file arguments, so it formats according to its own defaults; pass paths explicitly if you want a narrower scope.
+
+---
+
+## How to test the project
+
+**There is no automated test suite in this repository.** `package.json` has no `test` script, and no test runner (Vitest, Jest, Playwright, Cypress) is installed as a dependency. Do not expect `pnpm test` to work.
+
+What you *can* run today:
+
+| Check | Command | What it validates |
+|---|---|---|
+| Type checking | `pnpm exec tsc --noEmit` | Strict TypeScript across `src/` and `vite.config.ts` |
+| Production build | `pnpm build` | Compilation, bundling, asset emission |
+| Formatting | `pnpm format` | oxfmt formatting |
+
+CI runs only `pnpm install --frozen-lockfile` and `pnpm build` — there is no lint or test gate.
+
+### What was verified manually (and how)
+
+The following was checked with a headless Chromium session against the dev server, and is reported so you know the current baseline; the tooling itself is **not** part of the repository.
+
+- `tsc --noEmit` clean; `pnpm build` clean
+- 0 page errors and 0 failed network requests across all screens
+- Flows exercised: login → student portal, slot reservation (`4/10 → 3/10`), rejected-file re-upload, LOI live preview, coordinator approve and reject write-back, certificate issuance
+- Accessibility: axe-core (WCAG 2.0/2.1 A + AA) reported no violations on 12 surfaces after the accessibility commit
+- Responsive: 1440 → 801 px desktop rail and 390 px mobile drawer, with no horizontal page overflow at 390 px
+- **Not** covered anywhere: Firefox/Safari, real devices, print/PDF output visually, or any backend behaviour
+
+If you add tests, Vitest is the natural fit for this stack (Vite-native, no config needed for `.tsx`), but it is not installed.
+
+---
+
+## API endpoints
+
+**None.** The application makes no HTTP requests of its own:
+
+- No `fetch`, `XMLHttpRequest`, `axios` or WebSocket usage anywhere in `src/`
+- No API base URL, no auth headers, no server-side code
+- The only network requests are Vite's own HMR client in dev, and the Google Fonts stylesheet/font files in `src/index.css`
+
+All data is hardcoded in `src/App.tsx` and mutated in React state.
+
+---
+
+## Database structure
+
+**None.** There is no database, no ORM, no schema and no persistence layer. No `localStorage`, `sessionStorage`, `IndexedDB` or cookies are used, so **all state is lost on page reload**.
+
+The closest thing to a data model is the in-memory TypeScript shape of a requirement record:
+
+```ts
+type DocRecord = {
+  name: string      // e.g. 'Medical Clearance / Health Certificate'
+  file: string      // e.g. 'medical-clearance.pdf'; '' means not submitted
+  status: string    // 'Verified' | 'Pending Review' | 'Rejected' | 'Not Submitted'
+  remarks?: string  // coordinator's rejection remarks
+}
+```
+
+plus `Company`, `CertificateStudent`, and plain tuple arrays for tables (`companyRows`, `reviewRows`, `interns`).
+
+One piece of logic worth knowing before extending it: the coordinator's review queue and the student's requirement list use **different labels** for the same document. `applyReview` in `App.tsx` bridges them with an alias map:
+
+| Coordinator queue label | Student record name |
+|---|---|
+| Signed Letter of Intent | Signed Letter of Intent (LOI) |
+| Medical Clearance | Medical Clearance / Health Certificate |
+| Student Insurance Policy | Student Insurance Policy / Official Receipt |
+| Signed KLD MOA | Signed KLD Memorandum of Agreement (MOA) |
+| Parent Consent Form | Parent's / Guardian's Consent Form (Signed) |
+
+Documents not in the map fall through unchanged. Any real backend must preserve or replace this mapping deliberately.
+
+---
+
+## Deployment
+
+### GitHub Pages (implemented)
+
+Workflow: `.github/workflows/deploy.yml`, named **Deploy to GitHub Pages**.
+
+- **Triggers:** push to `main`, or manual `workflow_dispatch`
+- **Permissions:** `contents: read`, `pages: write`, `id-token: write`; concurrency group `pages`
+- **Build job:** checkout → setup pnpm 10.34.3 → setup Node 22 with pnpm cache → `pnpm install --frozen-lockfile` → `pnpm run build` with `GITHUB_PAGES=true` → **detect the repo's Pages publishing source** by calling `GET /repos/{repo}/pages` with `GITHUB_TOKEN`
+- **Conditional behaviour:** if the detected `build_type` is `workflow`, it configures Pages and uploads `./dist` as the artifact, and the `deploy` job runs `actions/deploy-pages@v4`. Otherwise it only logs a notice that the production build succeeded and that Pages is set to a *branch* source.
+- **`public/.nojekyll`** is present so Pages does not strip underscore-prefixed paths.
+
+**Practical consequence:** the workflow auto-deploys only when *Settings → Pages → Source* is set to **GitHub Actions**. If it is set to a branch (this repo also has a `gh-pages` branch at `521225c` from an earlier setup), pushes to `main` still build and verify but do **not** deploy — the workflow prints a notice saying so.
+
+Live site: `https://world-dash-two.github.io/KLD-OJT/`
+
+### Base path
+
+`vite.config.ts` derives `base` automatically:
+- `FIGMA_PUBLIC_URL` set → `${FIGMA_PUBLIC_URL}/`
+- else `GITHUB_PAGES=true` and a repo name not ending in `.github.io` → `/<repo-name>/`
+- else → `/`
+
+Because assets are absolute under `/KLD-OJT/`, a plain `pnpm build` **cannot** be served from a subdirectory — use `GITHUB_PAGES=true pnpm build` for Pages.
+
+### Figma Make
+
+`.figma/make/deploy` runs `pnpm run build` then `figma make deploy --build-dir dist`. It requires the Figma CLI, which is not part of this repository.
+
+### Branch note
+
+Deployment runs from `main`. Work committed to `chua` (or `ong`) is not deployed until merged.
+
+---
+
+## Development notes
+
+- **Single-module architecture.** `src/App.tsx` deliberately holds all 25 components and all mock data. There is no `src/components/`, no hooks folder, no context. Splitting it is only worth doing when a feature forces it (a router or real persistence), not preemptively.
+- **Tailwind v4, no config file.** Tailwind is imported with `@import 'tailwindcss'` and wired through `@tailwindcss/vite`. There is **no** `tailwind.config.js` or `postcss.config.js`, and none is needed. Use utility classes in JSX; put theme/global CSS in `src/index.css`.
+- **CSS cascade matters.** `src/index.css` has a base layer and a later restyle layer that override the same class names. Also watch selector specificity: `.action-list button>div:nth-child(2)>span` was previously written as `.action-list span`, which silently overrode `.badge-rose` and broke contrast. Prefer scoped selectors over broad descendant ones.
+- **Tailwind layer discipline.** Global element styles belong in `@layer base { … }` so utilities still win; CSS outside any layer beats every layer regardless of specificity.
+- **Dialog semantics come from `useDialog`.** Any new modal must spread `role="dialog"`, `aria-modal="true"`, an `aria-labelledby` pointing at a heading, and the returned ref. That gives Escape-to-close, a Tab focus trap and focus restore for free. Do not hand-roll a fourth variant.
+- **Verification decisions have one write path.** Route approve and reject through `applyReview` so the coordinator queue and student list stay in sync. Note that the queue's own row statuses come from the static `reviewRows` constant and do not update; the student record does.
+- **Screen-reader affordances already in place:** `aria-label` on icon-only buttons, associated `htmlFor`/`id` label pairs on the login form, labelled filter selects, `aria-current` on the active nav item, labelled nav landmarks, and `aria-pressed` on the requirement tabs.
+- **Contrast tokens.** Text colours live in `:root` (`--muted`) and in a contrast pass at the end of `index.css`. They were tuned to pass WCAG AA against `#f3f0e8` (page), `#fbfaf6` (panel) and `#e9e6dc` (table head). If you change background colours, re-check contrast.
+- **Responsive breakpoints to know:** ≥801 px turns the sidebar into a horizontal top rail (7 coordinator tabs fit at 1440 px; narrower viewports scroll horizontally with a visible scrollbar), ≤800 px turns it into an off-canvas drawer with a hamburger and backdrop.
+- **No new dependencies are needed** for typical work here. Everything (icons, dialogs, badges, certificate rendering, print-to-PDF) is hand-written.
+- **`AGENTS.md` / `CLAUDE.md`** describe the Figma Make scaffold's assumptions. `CLAUDE.md` contains only `@AGENTS.md`.
+- **`README.md`** is a short project readme that overlaps this document; it predates the current code and describes only the stack, local commands and the Pages deploy in brief. Fixing the stale statement in it is on the follow-up list (see below).
+- **Commit identity** for this repository is configured locally, not globally:
+  ```bash
+  git config user.name  "zenitychu"
+  git config user.email "jantzen.chua@cvsu.edu.ph"
+  ```
+
+---
+
+## Known limitations
+
+These are real and current. They are documented rather than hidden.
+
+### Functionality
+1. **No backend, authentication or persistence.** The role switcher grants the coordinator view to anyone; any `@kld.edu.ph` string with any password "signs in"; all data resets on reload.
+2. **16 of 62 buttons have no handler**, so their affordances are ahead of the implementation:
+   - Login: "Forgot password?", and "Sign in securely" (outside a `<form>`, so it has no submit behaviour; it only toggles `disabled`)
+   - Password reveal ("Show password") — labelled but inert
+   - Document templates: "Download PDF" ×2
+   - LOI builder: "Compile & Download LOI PDF"
+   - Requirement rows: "View uploaded file" (file link), the "Choose file or drop here" dropzone, and per-row "Upload"
+   - Requirement rows: the eye/"View" icon button
+   - Batch generator: "Generate … PDF" (endorsement and certificate modes)
+   - Batch generator: the preview-panel download icon
+   - Audit logs: "View before / after" and "Export audit report"
+   - The only working "download" is the Certificate of Completion, which calls `window.print()` (Save as PDF via the browser).
+3. **Coordinator queue rows do not update** after approve/reject — the student record changes, but `reviewRows` is a static constant, so the row still reads `PENDING`. Hardcoded counts (`48 pending reviews`, the nav badge `48`) never change either.
+4. **Post-OJT deliverables cannot be reviewed** through the queue; `applyReview` only writes to `preDocs`.
+5. **Companies & slots, deployment tracker and audit logs are read-only** — their filters and search boxes do not filter anything (no state is wired), and "Add company" / "Add partner HTE" only open a dialog.
+6. **Dates and copy are stale mock content**: documents dated May 2025, certificate issue date hardcoded to `May 24, 2025`, footer "ACADEMIC YEAR 2025–2026". Nothing is computed from the current date.
+7. **Compliance language outruns the code.** "Immutable audit trail", "RA 10173", "ISO 15489-1" and "COC_ISSUED entry" describe behaviour that does not exist — the audit log is a static array.
+8. **Print output is limited to the certificate.** There are two duplicate `@media print` blocks; only `.certificate-sheet` is made visible when printing. A printed certificate is not a controlled document — there is no signing, versioning or server-side record.
+
+### Technical
+9. **No tests, no linter, and no CI gate** beyond install + build.
+10. **No routing.** The URL never changes and there is no deep-linking or back-button support; refresh always returns to the login screen.
+11. **Render-blocking third-party CSS.** Google Fonts is loaded via `@import` at the top of `src/index.css`, which costs a connection round-trip before first paint and sends a request to Google on every load. Self-hosting or `preconnect` + `font-display: swap` would be better; note that a sandboxed preview without network access will fall back to system fonts.
+12. **CSS duplication.** Two `@media print` blocks (lines ~56 and ~120), two `max-width:700px` blocks (54, 55) and two `max-width:800px` blocks (52, 118); the later one silently wins.
+13. **Dead font declaration.** `:root` still names `'Inter'` as `font-family`, but Inter is never imported — Manrope and Newsreader are.
+14. **Dead config field.** `accessibility.ignoreReducedMotion` in `.figma/make/site.json` is not read by any code.
+15. **Git LFS coverage is broader than the repo needs** (100 patterns for one PNG). Safe today because the tracked file is committed normally, but a future binary commit will create LFS pointers that break builds in environments without LFS.
+16. **Repository `README.md` is stale**: it states that every push to `main` deploys via `deploy.yml`, which is only true when the Pages source is set to GitHub Actions (see [Deployment](#deployment)).
