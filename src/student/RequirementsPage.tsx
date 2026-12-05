@@ -48,10 +48,14 @@ export function RequirementsPage({ preDeploymentDocuments, onChangePreDeployment
 
   /**
    * Client-side gate only. The `accept` attribute is a hint the browser applies
-   * to the file picker but not to drag-and-drop, and nothing here is uploaded,
-   * so these checks protect the UI rather than a server. A real backend must
-   * repeat type/size validation and must never trust the filename: it can carry
-   * path separators and characters that break Content-Disposition headers.
+   * to the file picker, and nothing here is uploaded, so these checks protect
+   * the UI rather than a server. A real backend must repeat type/size validation
+   * and must never trust the filename: it can carry path separators and
+   * characters that break Content-Disposition headers.
+   *
+   * There is deliberately no drag-and-drop handler. The dropzone used to read
+   * "Choose file or drop here", which promised a gesture that did nothing; it
+   * now reads "Choose a file". Add the handlers before restoring that wording.
    */
   const handleReplacementFileChosen = (event: ChangeEvent<HTMLInputElement>) => {
     const selectedFile = event.target.files?.[0]
@@ -130,7 +134,7 @@ export function RequirementsPage({ preDeploymentDocuments, onChangePreDeployment
                     aria-label={`Choose a file for ${document.name}`}
                     onClick={() => setDocumentBeingReplaced(document)}
                   >
-                    <Icon name="upload"/><span>Choose file or drop here</span>
+                    <Icon name="upload"/><span>Choose a file</span>
                   </button>}
             </div>
 

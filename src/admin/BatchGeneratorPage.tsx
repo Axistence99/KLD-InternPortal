@@ -60,14 +60,36 @@ export function BatchGeneratorPage() {
   const [notice, setNotice] = useState<{ title: string; body: string } | null>(null)
 
   const [mode, setMode] = useState<GeneratorMode>('endorsement')
+  // Explicit selection rather than defaultChecked: the button below names the
+  // selected interns, so the count has to be real. A hardcoded "2" beside a
+  // list the user had ticked and unticked was simply wrong.
+  const [selectedInterns, setSelectedInterns] = useState<Set<string>>(
+    () => new Set(MODE_COPY.endorsement.interns.map(intern => intern.name)),
+  )
   const copy = MODE_COPY[mode]
+
+  const switchMode = (nextMode: GeneratorMode) => {
+    setMode(nextMode)
+    setSelectedInterns(new Set(MODE_COPY[nextMode].interns.map(intern => intern.name)))
+  }
+
+  const toggleIntern = (name: string) => {
+    setSelectedInterns(current => {
+      const next = new Set(current)
+      if (next.has(name)) next.delete(name)
+      else next.add(name)
+      return next
+    })
+  }
+
+  const selectedCount = copy.interns.filter(intern => selectedInterns.has(intern.name)).length
 
   return <>
     <PageHeading title="Batch document generator" sub="Create formal endorsements and completion certificates from verified intern records."/>
 
     <div className="tabs">
-      <button className={mode === 'endorsement' ? 'active' : ''} onClick={() => setMode('endorsement')} aria-pressed={mode === 'endorsement'}>{MODE_COPY.endorsement.tabLabel}</button>
-      <button className={mode === 'certificate' ? 'active' : ''} onClick={() => setMode('certificate')} aria-pressed={mode === 'certificate'}>{MODE_COPY.certificate.tabLabel}</button>
+      <button className={mode === 'endorsement' ? 'active' : ''} onClick={() => switchMode('endorsement')} aria-pressed={mode === 'endorsement'}>{MODE_COPY.endorsement.tabLabel}</button>
+      <button className={mode === 'certificate' ? 'active' : ''} onClick={() => switchMode('certificate')} aria-pressed={mode === 'certificate'}>{MODE_COPY.certificate.tabLabel}</button>
     </div>
 
     <div className="generator-grid">
@@ -82,17 +104,26 @@ export function BatchGeneratorPage() {
         <div className="select-list">
           {copy.interns.map(intern =>
             <label key={intern.name}>
-              <input type="checkbox" defaultChecked aria-label={`Include ${intern.name}`}/>
+              <input
+                type="checkbox"
+                checked={selectedInterns.has(intern.name)}
+                onChange={() => toggleIntern(intern.name)}
+                aria-label={`Include ${intern.name}`}
+              />
               <div className="avatar small">{initialsOf(intern.name)}</div>
               <span><b>{intern.name}</b><small>{copy.eligibilityNote}</small></span>
               <Badge tone="emerald">Eligible</Badge>
             </label>,
           )}
         </div>
-        <button className="btn btn-primary btn-full" onClick={() => setNotice({
-          title: 'Batch generation is not connected yet',
-          body: `This would produce ${copy.generateLabel} for every selected intern and file it under their record. The build has no document server, so nothing is generated or saved.`,
-        })}><Icon name="file"/> Generate {copy.generateLabel}</button>
+        <button
+          className="btn btn-primary btn-full"
+          disabled={selectedCount === 0}
+          onClick={() => setNotice({
+            title: 'Batch generation is not connected yet',
+            body: `This would produce ${copy.generateLabel} for ${selectedCount} selected ${selectedCount === 1 ? 'intern' : 'interns'} and file it under their record. The build has no document server, so nothing is generated or saved.`,
+          })}
+        ><Icon name="file"/> Generate {copy.generateLabel} ({selectedCount})</button>
       </section>
 
       <section className="panel preview-panel">

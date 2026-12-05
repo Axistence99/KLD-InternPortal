@@ -74,6 +74,7 @@ export function CompanySelectionPage() {
         : <button className="text-btn" onClick={() => { setSearchQuery(''); setAvailableOnly(false); setFieldFilter(FIELD_OF_WORK_OPTIONS[0]) }}>Clear filters</button>}</span>
     </div>
 
+    <h2 className="sr-only">Accredited Host Training Establishments</h2>
     <div className="company-grid">
       {visibleCompanies.map(company => {
         const isFull = company.remaining === 0

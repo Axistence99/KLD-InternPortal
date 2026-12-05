@@ -28,7 +28,7 @@ export function Login({ onChangeRole }: { onChangeRole: (role: Role) => void }) 
   }
 
   return <div className="login-shell bg-[#f3f0e8] selection:bg-amber-200">
-    <div className="login-brand">
+    <aside className="login-brand" aria-label="About the practicum desk">
       <div className="institution-mark" aria-hidden="true">KLD · DASMARIÑAS · 2003</div>
       <div className="brand-top"><Crest dark/><span>KOLEHIYO NG LUNGSOD NG DASMARIÑAS</span></div>
       <div className="brand-copy">
@@ -45,9 +45,9 @@ export function Login({ onChangeRole }: { onChangeRole: (role: Role) => void }) 
         </div>
       </div>
       <p className="brand-foot">BS PSYCHOLOGY · PRACTICUM DESK · ACADEMIC YEAR 2025–2026</p>
-    </div>
+    </aside>
 
-    <div className="login-form-side">
+    <main className="login-form-side">
       <RoleSwitcher role="login" onChangeRole={onChangeRole}/>
       <div className="login-card">
         <div className="mobile-crest"><Crest/></div>
@@ -111,7 +111,7 @@ export function Login({ onChangeRole }: { onChangeRole: (role: Role) => void }) 
 
         <p className="privacy"><Icon name="shield" size={14}/> Protected under RA 10173 Data Privacy Act</p>
       </div>
-    </div>
+    </main>
 
     {notice && <PrototypeNotice title={notice.title} body={notice.body} onClose={() => setNotice(null)}/>}
   </div>

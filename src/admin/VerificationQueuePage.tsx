@@ -3,6 +3,7 @@ import { QUICK_REJECTION_REMARKS, REVIEW_QUEUE } from '../data/mockData'
 import { useDialog } from '../hooks/useDialog'
 import { reviewQueueTone } from '../lib/documentDisplay'
 import type { ReviewDecision, ReviewQueueRow } from '../types'
+import { EmptyState } from '../components/feedback'
 import { Badge, Crest, Icon } from '../components/primitives'
 import { PageHeading } from '../components/shared'
 
@@ -11,14 +12,31 @@ import { PageHeading } from '../components/shared'
  *
  * A verdict is written back to the student's requirement list through
  * onReviewDocument, which maps the queue's document labels onto student record
- * names. The rows in this table come from a constant, so their status column
- * does not change after a decision is recorded.
+ * names. The seeded rows are copied into state on mount so the status column
+ * reflects a decision immediately — reading straight from the constant left the
+ * queue showing "Pending" for a document the coordinator had just approved,
+ * while the student's own list showed it as Verified.
  */
 export function VerificationQueuePage({ onReviewDocument }: {
   onReviewDocument: (document: string, decision: ReviewDecision, remarks?: string) => void
 }) {
+  const [rows, setRows] = useState<ReviewQueueRow[]>(REVIEW_QUEUE)
   const [rowUnderReview, setRowUnderReview] = useState<ReviewQueueRow | null>(null)
   const [remarks, setRemarks] = useState('')
+  const [searchQuery, setSearchQuery] = useState('')
+  const [statusFilter, setStatusFilter] = useState('All')
+
+  const pendingCount = rows.filter(row => row.status === 'Pending').length
+
+  const visibleRows = rows.filter(row => {
+    const needle = searchQuery.trim().toLowerCase()
+    const matchesSearch = !needle
+      || row.studentName.toLowerCase().includes(needle)
+      || row.studentId.toLowerCase().includes(needle)
+      || row.document.toLowerCase().includes(needle)
+    const matchesStatus = statusFilter === 'All' || row.status === statusFilter
+    return matchesSearch && matchesStatus
+  })
 
   const closeReviewDialog = () => {
     setRowUnderReview(null)
@@ -26,37 +44,47 @@ export function VerificationQueuePage({ onReviewDocument }: {
   }
   const reviewDialogRef = useDialog(closeReviewDialog)
 
-  const approveDocument = () => {
+  const applyVerdict = (decision: ReviewDecision, decisionRemarks?: string) => {
     if (!rowUnderReview) return
-    onReviewDocument(rowUnderReview.document, 'Verified')
+    onReviewDocument(rowUnderReview.document, decision, decisionRemarks)
+    setRows(current => current.map(row =>
+      row.studentId === rowUnderReview.studentId && row.document === rowUnderReview.document
+        ? { ...row, status: decision === 'Verified' ? 'Verified' : 'Rejected' }
+        : row,
+    ))
     closeReviewDialog()
   }
 
+  const approveDocument = () => applyVerdict('Verified')
+
   const rejectDocument = () => {
     const trimmedRemarks = remarks.trim()
-    if (!rowUnderReview || !trimmedRemarks) return
-    onReviewDocument(rowUnderReview.document, 'Rejected', trimmedRemarks)
-    closeReviewDialog()
+    if (!trimmedRemarks) return
+    applyVerdict('Rejected', trimmedRemarks)
   }
 
   return <>
     <PageHeading
       title="Requirement verification queue"
       sub="Review submitted scans and update each student's compliance record."
-      action={<Badge tone="amber">48 pending reviews</Badge>}
+      action={<Badge tone={pendingCount ? 'amber' : 'emerald'}>{pendingCount} pending {pendingCount === 1 ? 'review' : 'reviews'}</Badge>}
     />
 
     <div className="filterbar">
-      <div className="searchbox"><Icon name="search"/><input placeholder="Search student or ID..." aria-label="Search student or ID"/></div>
-      <select aria-label="Filter by status"><option>Status: All</option><option>Pending</option><option>Verified</option><option>Rejected</option></select>
-      <select aria-label="Filter by document type"><option>All document types</option></select>
+      <div className="searchbox"><Icon name="search"/><input value={searchQuery} onChange={event => setSearchQuery(event.target.value)} placeholder="Search student, ID or document..." aria-label="Search student, ID or document"/></div>
+      <select aria-label="Filter by status" value={statusFilter} onChange={event => setStatusFilter(event.target.value)}>
+        <option value="All">Status: All</option>
+        <option value="Pending">Pending</option>
+        <option value="Verified">Verified</option>
+        <option value="Rejected">Rejected</option>
+      </select>
     </div>
 
     <section className="panel table-wrap">
       <table>
         <thead><tr>{['Student', 'Document Type', 'Submitted', 'Status', 'Action'].map(column => <th key={column}>{column}</th>)}</tr></thead>
         <tbody>
-          {REVIEW_QUEUE.map(row =>
+          {visibleRows.map(row =>
             <tr key={row.studentId}>
               <td><b>{row.studentName}</b><small>{row.studentId} · BS Psychology 4A</small></td>
               <td>{row.document}</td>
@@ -75,6 +103,12 @@ export function VerificationQueuePage({ onReviewDocument }: {
           )}
         </tbody>
       </table>
+      {!visibleRows.length && <EmptyState
+        icon="check"
+        title="No submissions match that"
+        body="Try a different name or document, or clear the status filter."
+        action={{ label: 'Clear filters', onClick: () => { setSearchQuery(''); setStatusFilter('All') } }}
+      />}
     </section>
 
     {rowUnderReview && <div className="drawer-wrap">

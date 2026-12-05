@@ -74,14 +74,28 @@ Everything below is implemented and reachable in the UI.
   - Certificate of Completion card that is **locked** until the coordinator issues it, then offers a preview.
   - Two official template rows (KLD MOA, Parent's/Guardian's Consent Waiver) with download buttons that open a notice: export needs a document server.
   - **Letter of Intent builder**: five editable fields plus a body paragraph, with a live letter-preview panel rendering the institutional letterhead. The preview is accurate; "Compile & Download LOI PDF" opens the same notice for the same reason.
-- **Requirement uploads** (`Requirements`): 8 pre-deployment requirements and 3 post-OJT deliverables. Per-row status (`Verified` / `Pending Review` / `Rejected` / `Not Submitted`), uploaded filename, and an upload dialog that accepts a file selection and returns the row to `Pending Review`. The same dialog serves a first upload and a re-upload; its heading switches between *Upload your document* and *Upload a clearer document*. Rejected rows show the coordinator's remarks. File rows and the eye button open a notice explaining that no files are stored in this build.
+- **Requirement uploads** (`Requirements`): 8 pre-deployment requirements and 3 post-OJT deliverables. Per-row status (`Verified` / `Pending Review` / `Rejected` / `Not Submitted`), uploaded filename,
+and an upload dialog that accepts a file selection and returns the row to `Pending Review`. The same dialog serves a first upload and a re-upload; its heading switches between *Upload your document* and *Upload a clearer document*. Rejected rows show the coordinator's remarks. File rows and the eye button open a notice explaining that no files are stored in this build.
+The empty row reads "Choose a file", not "Choose file or drop here": there is no drop handler.
 
 ### Coordinator portal
 - **Overview dashboard** (`AdminDashboard`): four KPI cards, an "action center" list that deep-links to other pages, a "placement by field" bar chart, and a compact activity table.
-- **Companies & slot management** (`CompaniesAdmin`): table of HTEs with quota / occupied / available / status columns and an "Add company" dialog trigger.
-- **Requirement verification queue** (`VerificationQueue`): review drawer showing student details, a document preview placeholder, an **Approve & verify** action, and a reject flow with four quick-remark chips or free-text remarks. **Both decisions write back to the student's requirement list** through a shared alias map.
+- **Companies & slot management** (`CompaniesAdmin`): read-only table of HTEs with quota /
+  occupied / available / status columns. "Add company" and "Edit quota" open the same dialog
+  (the heading switches to *Edit <company>*); **Save company** explains that no store exists
+  rather than closing as if it had saved.
+- **Requirement verification queue** (`VerificationQueue`): review drawer showing student
+  details, a document preview placeholder, an **Approve & verify** action, and a reject flow
+  with four quick-remark chips or free-text remarks. **Both decisions write back to the
+  student's requirement list** through a shared alias map, and the queue row's own status
+  updates immediately. The search box filters by student, ID or document; the status filter
+  narrows to Pending/Verified/Rejected; an `EmptyState` appears when nothing matches. The
+  "pending reviews" badge counts the rows still pending.
 - **Intern deployment tracker** (`Deployment`): table of interns with pre-deployment verification count, practicum-hour progress bar and deployment status.
-- **Batch document generator** (`BatchGenerator`): endorsement / certificate mode tabs, an eligibility checklist, and a live formal-document preview. "Generate" and the download icon open a notice: the build has no document server, so nothing is produced or saved.
+- **Batch document generator** (`BatchGenerator`): endorsement / certificate mode tabs, an
+  eligibility checklist with a real selection (the button names the count and disables at
+  zero), and a live formal-document preview. "Generate" and the download icon open a notice:
+  the build has no document server, so nothing is produced or saved.
 - **Certificate of Completion generator** (`CertificateGenerator`): eligible-intern table with per-row and select-all checkboxes, batch issuance, an "issued" filter, and a full certificate preview that can be printed/saved as PDF via the browser.
 - **Audit logs & reports** (`AuditLogs`): read-only activity table with action types, IP addresses and filters. The search box filters the sample rows and shows an `EmptyState` when nothing matches. "View before / after" shows the record and explains that no snapshot is stored; "Export audit report" opens the same style of notice.
 
@@ -304,7 +318,9 @@ It also sets the `@` → `./src` alias, dev/preview servers on `0.0.0.0`, `stric
 
 ### `package.json`
 
-Name `figma-make-app`, `private: true`, `type: module`, no runtime deps beyond React. Scripts: `dev`, `build`, `preview`, `format`.
+Name `figma-make-app`, `private: true`, `type: module`, no runtime deps beyond React. Scripts:
+`dev`, `build` (type-checks, then builds), `preview`, `typecheck`, `format`, `format:check`.
+`packageManager: pnpm@10.34.3` and `engines: node >=22 <23, pnpm >=10` pin the toolchain.
 
 ---
 
@@ -453,11 +469,13 @@ What you *can* run today:
 
 | Check | Command | What it validates |
 |---|---|---|
-| Type checking | `pnpm exec tsc --noEmit` | Strict TypeScript across `src/` and `vite.config.ts` |
-| Production build | `pnpm build` | Compilation, bundling, asset emission |
-| Formatting | `pnpm format` | oxfmt formatting |
+| Type checking | `pnpm typecheck` (alias `pnpm exec tsc --noEmit`) | Strict TypeScript across `src/` and `vite.config.ts` |
+| Production build | `pnpm build` | Runs `tsc --noEmit` first, then compiles, bundles and emits assets — a type error now fails the build and therefore CI |
+| Formatting | `pnpm format` / `pnpm format:check` | oxfmt writes / reports. `format:check` exits non-zero on 35 of 44 files today; it is a report, not a gate |
 
-CI runs only `pnpm install --frozen-lockfile` and `pnpm build` — there is no lint or test gate.
+CI runs `pnpm install --frozen-lockfile` and `pnpm build`. Because `build` runs `tsc --noEmit`
+first, CI now has a type-check gate. There is still no lint or test gate, and nothing checks
+formatting.
 
 ### What was verified manually (and how)
 
@@ -589,10 +607,24 @@ Deployment runs from `main`. Work committed to `chua` (or `ong`) is not deployed
 - **CSS cascade matters.** `src/index.css` has a base layer and a later restyle layer that override the same class names. Also watch selector specificity: `.action-list button>div:nth-child(2)>span` was previously written as `.action-list span`, which silently overrode `.badge-rose` and broke contrast. Prefer scoped selectors over broad descendant ones.
 - **Tailwind layer discipline.** Global element styles belong in `@layer base { … }` so utilities still win; CSS outside any layer beats every layer regardless of specificity.
 - **Dialog semantics come from `useDialog`.** Any new modal must spread `role="dialog"`, `aria-modal="true"`, an `aria-labelledby` pointing at a heading, and the returned ref. That gives Escape-to-close, a Tab focus trap and focus restore for free. Do not hand-roll a fourth variant.
-- **Verification decisions have one write path.** Route approve and reject through `applyReview` so the coordinator queue and student list stay in sync. Note that the queue's own row statuses come from the static `reviewRows` constant and do not update; the student record does.
+- **Verification decisions have one write path.** Route approve and reject through
+  `applyVerdict` so the coordinator queue and student list stay in sync. The queue seeds its
+  rows from `REVIEW_QUEUE` into state on mount; writing verdicts only to the constant used to
+  leave the queue showing "Pending" for a document the student already saw as Verified.
 - **Screen-reader affordances already in place:** `aria-label` on icon-only buttons, associated `htmlFor`/`id` label pairs on the login form, labelled filter selects, `aria-current` on the active nav item, labelled nav landmarks, and `aria-pressed` on the requirement tabs.
 - **Contrast tokens.** Text colours live in `:root` (`--muted`) and in a contrast pass at the end of `index.css`. They were tuned to pass WCAG AA against `#f3f0e8` (page), `#fbfaf6` (panel) and `#e9e6dc` (table head). If you change background colours, re-check contrast.
-- **Responsive breakpoints to know:** ≥801 px turns the sidebar into a horizontal top rail (7 coordinator tabs fit at 1440 px; narrower viewports scroll horizontally with a visible scrollbar), ≤800 px turns it into an off-canvas drawer with a hamburger and backdrop.
+- **Responsive breakpoints to know:** ≥801 px turns the sidebar into a horizontal top rail
+  (7 coordinator tabs fit at 1440 px with 0 px overflow, measured; narrower viewports scroll
+  horizontally with a visible scrollbar), ≤800 px turns it into an off-canvas drawer with a
+  hamburger and backdrop.
+- **Nav labels are short on purpose.** `ADMIN_NAV` / `STUDENT_NAV` use compact labels
+  ("Overview", "Verification Queue", "Certificates") so seven tabs fit the rail. Each page's
+  `<h1>` carries the full name, so shortening a label costs nothing and lengthening one
+  reintroduces horizontal overflow at 1440 px.
+- **Type scale floor is 11 px.** The stylesheet once used 5–9 px for table metadata, slot counts
+  and audit detail. Every `font-size` was remapped onto a legible floor (min 11 px, inputs 14 px).
+  If you add a size below 12 px, check contrast at 4.5:1 — text under 18.66 px bold / 24 px
+  normal does not qualify for the relaxed 3:1 large-text rule.
 - **Unimplemented actions explain themselves — they never fake success.** This is the one
   project-wide UI rule. Anything the build genuinely cannot do (PDF export, file preview, sign-in,
   audit export) opens `PrototypeNotice` from `components/feedback.tsx`, whose copy names the

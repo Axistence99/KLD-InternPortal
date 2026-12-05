@@ -45,4 +45,3 @@ export function EmptyState({ icon = 'search', title, body, action }: {
     {action && <button className="btn btn-outline btn-small" onClick={action.onClick}>{action.label}</button>}
   </div>
 }
-

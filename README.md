@@ -31,12 +31,16 @@ Serves on **http://localhost:8443** by default. Set `PORT` to change it, e.g.
 ## Type Checking, Production Build and Preview
 
 ```bash
-pnpm exec tsc --noEmit   # strict type check
-pnpm build               # builds to dist/
-pnpm preview             # serve the built output
+pnpm typecheck   # strict type check (tsc --noEmit)
+pnpm build       # type-check, then build to dist/
+pnpm preview     # serve the built output
 ```
 
-There is **no automated test suite** in this repository, so there is no `pnpm test`.
+`pnpm build` runs the type check first, so a type error fails the build and CI.
+
+There is **no automated test suite** in this repository, so there is no `pnpm test`. Accessibility
+and responsive behaviour were verified manually with headless Chromium and axe-core, which are
+not project dependencies.
 
 ## Deployment
 

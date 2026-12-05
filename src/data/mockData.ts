@@ -13,19 +13,19 @@ import type {
 export const REQUIRED_PRACTICUM_HOURS = 400
 
 export const STUDENT_NAV: NavItem[] = [
-  { label: 'Company & Slot Selection', icon: 'building' },
-  { label: 'Document Templates & LOI', icon: 'file' },
-  { label: 'Requirement Uploads', icon: 'upload' },
+  { label: 'Company & Slots', icon: 'building' },
+  { label: 'Documents & LOI', icon: 'file' },
+  { label: 'Requirements', icon: 'upload' },
 ]
 
 export const ADMIN_NAV: NavItem[] = [
-  { label: 'Overview Dashboard', icon: 'grid' },
+  { label: 'Overview', icon: 'grid' },
   { label: 'Companies & Slots', icon: 'building' },
-  { label: 'Requirement Verification Queue', icon: 'check', count: 48 },
-  { label: 'Intern Deployment Tracker', icon: 'users' },
-  { label: 'Batch Document Generator', icon: 'file' },
-  { label: 'Certificate of Completion', icon: 'shield' },
-  { label: 'Audit Logs & Reports', icon: 'activity' },
+  { label: 'Verification Queue', icon: 'check', count: 48 },
+  { label: 'Deployment Tracker', icon: 'users' },
+  { label: 'Batch Generator', icon: 'file' },
+  { label: 'Certificates', icon: 'shield' },
+  { label: 'Audit Logs', icon: 'activity' },
 ]
 
 /** The signed-in student used by every student-facing screen. */
