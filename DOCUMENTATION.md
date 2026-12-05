@@ -97,7 +97,7 @@ Verified against `package.json` and the installed lockfile.
 - Node.js **22** and pnpm **10.34.3**, pinned in `.mise.toml` and in the deploy workflow
 - GitHub Actions for build + GitHub Pages deployment
 
-**Fonts** — loaded from Google Fonts via CSS `@import` in `src/index.css`: **Manrope** (UI) and **Newsreader** (display/headings).
+**Fonts** — **Manrope** (UI) and **Newsreader** (display/headings), **self-hosted** as woff2 under `public/fonts/` and declared in `src/fonts.css` (latin + latin-ext subsets only). No third-party font request is made at runtime.
 
 ---
 
@@ -245,7 +245,7 @@ the only place students open them; the coordinator's certificate page imports th
 ### `src/index.css` (230 lines)
 
 Two layers in one file:
-1. **Base layer** — `@import` of Google Fonts and `tailwindcss`, then ~200 hand-written rules for every component class (`.login-shell`, `.sidebar`, `.requirement-row`, `.certificate-sheet`, `.modal`, …), including responsive breakpoints at 1100/800/700/560 px and two `@media print` blocks.
+1. **Base layer** — `@import './fonts.css'` (self-hosted Manrope/Newsreader, no external request) and `tailwindcss`, then ~200 hand-written rules for every component class (`.login-shell`, `.sidebar`, `.requirement-row`, `.certificate-sheet`, `.modal`, …), including responsive breakpoints at 1100/800/700/560 px and two `@media print` blocks.
 2. **"KLD civic-academic redesign" layer** — a later set of overrides that restyles the same classes (serif headings, dark-green rail, square corners, grid-textured background), plus an added typography/contrast pass at the end of the file.
 
 **Cascade warning:** because the redesign layer comes *after* the base layer, the last matching rule wins. Add new global rules at the end, or scope them narrowly — a same-specificity rule added earlier will be silently overridden.
@@ -514,6 +514,15 @@ Live site: `https://world-dash-two.github.io/KLD-OJT/`
 
 Because assets are absolute under `/KLD-OJT/`, a plain `pnpm build` **cannot** be served from a subdirectory — use `GITHUB_PAGES=true pnpm build` for Pages.
 
+### Netlify (optional, enables real security headers)
+
+GitHub Pages cannot send response headers. This repository ships `netlify.toml` with a full
+header set (CSP with `frame-ancestors 'none'`, `X-Frame-Options`, `X-Content-Type-Options`,
+`Referrer-Policy`, `Permissions-Policy`). The `deploy-netlify` job in `deploy.yml` deploys
+`dist/` there automatically once the `NETLIFY_AUTH_TOKEN` and `NETLIFY_SITE_ID` repository
+secrets exist; without them the job logs a notice and is skipped. `public/_headers` and
+`public/_redirects` cover hosts that use that convention instead.
+
 ### Figma Make
 
 `.figma/make/deploy` runs `pnpm run build` then `figma make deploy --build-dir dist`. It requires the Figma CLI, which is not part of this repository.
@@ -574,9 +583,9 @@ These are real and current. They are documented rather than hidden.
 ### Technical
 9. **No tests, no linter, and no CI gate** beyond install + build.
 10. **No routing.** The URL never changes and there is no deep-linking or back-button support; refresh always returns to the login screen.
-11. **Render-blocking third-party CSS.** Google Fonts is loaded via `@import` at the top of `src/index.css`, which costs a connection round-trip before first paint and sends a request to Google on every load. Self-hosting or `preconnect` + `font-display: swap` would be better; note that a sandboxed preview without network access will fall back to system fonts.
+11. **Third-party CSS — resolved.** Fonts are self-hosted (`src/fonts.css` + `public/fonts/`), so there is no render-blocking request to Google. The app now issues zero third-party requests.
 12. **CSS duplication.** Two `@media print` blocks (lines ~56 and ~120), two `max-width:700px` blocks (54, 55) and two `max-width:800px` blocks (52, 118); the later one silently wins.
-13. **Dead font declaration.** `:root` still names `'Inter'` as `font-family`, but Inter is never imported — Manrope and Newsreader are.
+13. **Dead font declaration — resolved.** `:root` now names `'Manrope'`, the font that is actually loaded.
 14. **Dead config field.** `accessibility.ignoreReducedMotion` in `.figma/make/site.json` is not read by any code.
 15. **Git LFS coverage is broader than the repo needs** (100 patterns for one PNG). Safe today because the tracked file is committed normally, but a future binary commit will create LFS pointers that break builds in environments without LFS.
 16. **Repository `README.md` is stale**: it states that every push to `main` deploys via `deploy.yml`, which is only true when the Pages source is set to GitHub Actions (see [Deployment](#deployment)).

@@ -94,19 +94,18 @@ type FigmaSiteConfiguration = {
  * script-src keeps 'unsafe-inline' because the Figma Make runtime and the
  * dev-mode sourcemap path both emit inline <script> blocks; removing it breaks
  * their bootstrapping. Inline <style> is always required by Tailwind/vite.
- * Restricting default-src to 'self' still blocks remote script, style, font,
- * frame and connect targets, which is the part that matters for injected markup.
+ * Fonts are self-hosted (src/fonts.css + public/fonts), so no external font or
+ * style origin is allowed. googletagmanager.com stays in connect-src only for
+ * the optional analytics ID in site.json; it is unused today.
  */
 function securityMetaTags(): Plugin {
   const CONTENT_SECURITY_POLICY = [
     "default-src 'self'",
     "script-src 'self' 'unsafe-inline'",
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-    "font-src 'self' https://fonts.gstatic.com",
+    "style-src 'self' 'unsafe-inline'",
+    "font-src 'self'",
     "img-src 'self' data:",
-    // fonts.googleapis.com is fetched as a stylesheet via CSS @import; Chromium
-    // applies connect-src to those requests as well as style-src.
-    "connect-src 'self' https://fonts.googleapis.com https://www.googletagmanager.com",
+    "connect-src 'self' https://www.googletagmanager.com",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

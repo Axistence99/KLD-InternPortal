@@ -1,0 +1,5 @@
+# Netlify / Cloudflare Pages redirect rules.
+# There is no client-side router today, but a direct hit on an unknown path
+# should serve the app shell rather than a bare host 404.
+
+/*  /index.html  200

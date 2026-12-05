@@ -168,21 +168,36 @@ for the requirements that will apply.
 override a `Referrer-Policy` set by a host that ignores meta. GitHub Pages sets no such header
 today, so the meta tag is effective in practice.
 
-### 3.9 Security headers cannot be set on GitHub Pages
-`X-Frame-Options`, `X-Content-Type-Options`, `Permissions-Policy` and a full
-`Content-Security-Policy` header all require response headers. The live site returns only
-`strict-transport-security` (set by GitHub) and `cache-control`. Clickjacking protection in
-particular is therefore absent — `frame-ancestors` is ignored in meta CSP. Moving to a host
-with header control (Netlify, Cloudflare Pages, Vercel) would close this gap.
+### 3.9 Security headers on the current host (partially mitigated)
+GitHub Pages cannot send response headers, so the **live GitHub Pages site** still lacks
+`X-Frame-Options`, `X-Content-Type-Options`, `Permissions-Policy` and a CSP *header*
+(`frame-ancestors` is ignored in meta CSP, so clickjacking protection remains absent there).
 
-### 3.10 Third-party font request
-`fonts.googleapis.com` is contacted on every page load, disclosing visitor IPs to Google.
-Self-hosting Manrope/Newsreader would remove this dependency and allow a stricter CSP.
+A header configuration now ships in the repository for hosts that support it:
 
-### 3.11 CI actions use moving major tags
-Actions are pinned to `@v4`/`@v5` rather than commit SHAs. This is standard practice but a
-compromised tag could execute arbitrary code in the deploy job. Pin to SHAs for maximum
-assurance.
+- `netlify.toml` — full header set plus `frame-ancestors 'none'`, immutable asset caching
+- `public/_headers` — the same policy in the Cloudflare Pages / `_headers` convention
+- `public/_redirects` and a `netlify.toml` redirect — serve the app shell for unknown paths
+
+`.github/workflows/deploy.yml` gains an optional `deploy-netlify` job that runs **only** when
+the `NETLIFY_AUTH_TOKEN` and `NETLIFY_SITE_ID` repository secrets are set; otherwise it logs a
+notice and is skipped. Deploying there closes this gap. Until then, treat the GitHub Pages
+deployment as having no clickjacking or MIME-sniffing protection.
+
+### 3.10 Third-party font request — resolved
+Fonts are now self-hosted. `src/fonts.css` declares `@font-face` rules pointing at
+`/fonts/*.woff2` under `public/`, limited to the latin and latin-ext subsets (16 files,
+~864 KB total, ~25 KB per face actually fetched). Verified: a page load now issues **zero**
+third-party requests, and the CSP allows no external font or style origin.
+
+The optional Google Analytics injection in `vite.config.ts` still references
+`googletagmanager.com` in `connect-src`, but no analytics ID is configured, so nothing is
+requested. Remove that origin if analytics is never enabled.
+
+### 3.11 CI actions pinned to commit SHAs — resolved
+All actions are pinned to full commit SHAs with the original tag kept as a trailing comment
+(`actions/checkout@11d5960…`), so a moved or compromised tag cannot execute new code in the
+deploy job. Dependabot or Renovate is the usual way to keep these current.
 
 ### 3.12 The git history retains the commit that added this site's deploy workflow
 No secrets are present, but history is immutable — any future secret committed by mistake must
@@ -207,6 +222,8 @@ values; nothing here needs a secret to run.
 | `GITHUB_PAGES` | No | `vite.config.ts` | `true` sets `base` to `/<repo>/` for Pages. |
 | `GITHUB_REPOSITORY` | No | `vite.config.ts` | Repo name used to build the `base` path. Set by Actions. |
 | `GITHUB_TOKEN` | CI only | `deploy.yml` | Reads the repo's Pages configuration. Provided automatically by GitHub; never stored in the repo. |
+| `NETLIFY_AUTH_TOKEN` | Optional | `deploy.yml` | Enables the optional Netlify deploy (the only way to get real response headers). Store as a repository **secret**; never in a file. |
+| `NETLIFY_SITE_ID` | Optional | `deploy.yml` | Netlify site to deploy to. Store as a repository secret. |
 
 Non-secret site configuration lives in `.figma/make/site.json` (title, description, robots,
 accessibility flags). It contains no credentials.
@@ -243,4 +260,5 @@ an SLA. Please allow reasonable time for a fix before public disclosure.
 | Commit | Change |
 |---|---|
 | `980a376` | Added dialog focus handling on all modals; labelled all icon-only controls; raised text contrast to WCAG AA |
-| *(this change)* | Added enforced CSP + `no-referrer` meta; added file extension and 10 MB size validation on re-upload; hardened `.gitignore` / `.gitattributes` against secret commits; added this document |
+| `8e66710` | Added enforced CSP + `no-referrer` meta; file extension and 10 MB size validation on re-upload; hardened `.gitignore` / `.gitattributes`; added this document |
+| *(this change)* | Self-hosted Manrope/Newsreader (zero third-party requests), removing Google Fonts from the CSP; added `netlify.toml`, `public/_headers`, `public/_redirects` and an optional Netlify deploy job for real response headers; pinned all CI actions to commit SHAs; removed the dead `'Inter'` font declaration |

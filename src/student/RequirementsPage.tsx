@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent } from 'react'
+import { useRef, useState, type ChangeEvent } from 'react'
 import { useDialog } from '../hooks/useDialog'
 import { documentStatusLabel, documentStatusTone } from '../lib/documentDisplay'
 import type { DocumentRecord } from '../types'
@@ -32,6 +32,7 @@ export function RequirementsPage({ preDeploymentDocuments, onChangePreDeployment
   const [documentBeingReplaced, setDocumentBeingReplaced] = useState<DocumentRecord | null>(null)
   const [replacementFileName, setReplacementFileName] = useState('')
   const [replacementFileError, setReplacementFileError] = useState('')
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   const documents = tab === 'pre-deployment' ? preDeploymentDocuments : postOjtDocuments
   const verifiedCount = documents.filter(document => document.status === 'Verified').length
@@ -60,11 +61,14 @@ export function RequirementsPage({ preDeploymentDocuments, onChangePreDeployment
     if (!ACCEPTED_UPLOAD_EXTENSIONS.some(extension => selectedFile.name.toLowerCase().endsWith(extension))) {
       setReplacementFileName('')
       setReplacementFileError('Upload a PDF, PNG, or JPG file.')
+      // Clear the input so choosing the same file again still triggers onChange.
+      if (fileInputRef.current) fileInputRef.current.value = ''
       return
     }
     if (selectedFile.size > MAX_UPLOAD_BYTES) {
       setReplacementFileName('')
       setReplacementFileError(`That file is ${formatMegabytes(selectedFile.size)}. The limit is 10 MB.`)
+      if (fileInputRef.current) fileInputRef.current.value = ''
       return
     }
     setReplacementFileName(selectedFile.name)
@@ -152,12 +156,12 @@ export function RequirementsPage({ preDeploymentDocuments, onChangePreDeployment
         <h2 id="replacement-title">Upload a clearer document</h2>
         <p>Replace <b>{documentBeingReplaced.name}</b>. The new file will return to the coordinator queue for review.</p>
         <label className={`replacement-drop ${replacementFileName ? 'has-file' : ''}`}>
-          <input type="file" accept={ACCEPTED_UPLOAD_EXTENSIONS.join(',')} onChange={handleReplacementFileChosen}/>
+          <input ref={fileInputRef} type="file" accept={ACCEPTED_UPLOAD_EXTENSIONS.join(',')} onChange={handleReplacementFileChosen}/>
           <Icon name={replacementFileName ? 'check' : 'upload'} size={25}/>
           <b>{replacementFileName || 'Choose a PDF or image file'}</b>
           <span>{replacementFileName ? 'Ready to submit as a replacement' : 'PDF, PNG, or JPG · Maximum 10 MB'}</span>
         </label>
-        {replacementFileError && <p className="validation error" role="alert">{replacementFileError}</p>}
+        {replacementFileError && <p className="validation error" role="alert" style={{ color: '#c43d4d', fontSize: '11px', marginTop: '8px' }}>{replacementFileError}</p>}
         <div className="modal-actions">
           <button className="btn btn-outline" onClick={closeReplacementDialog}>Cancel</button>
           <button className="btn btn-primary" disabled={!replacementFileName} onClick={submitReplacement}>Submit for Review</button>

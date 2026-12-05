@@ -1,0 +1,48 @@
+# Netlify configuration for the static build.
+#
+# Why this file exists: GitHub Pages cannot send response headers, so
+# X-Frame-Options, X-Content-Type-Options, Permissions-Policy and a real
+# Content-Security-Policy *header* are impossible there. Deploying this same
+# build to Netlify (or any host that honours this file's header block) closes
+# the clickjacking and MIME-sniffing gaps documented in SECURITY.md.
+#
+# The CSP below is the header equivalent of the <meta> policy injected by
+# vite.config.ts (plugin: securityMetaTags). Keep them in sync: the meta tag
+# remains for hosts without header support, this header adds frame-ancestors,
+# which meta CSP cannot express.
+
+[build]
+  command = "pnpm build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# SPA-style fallback: there is no router today, but an unknown path should still
+# return the app shell rather than a 404 page.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://www.googletagmanager.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+    X-Frame-Options = "DENY"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "no-referrer"
+    Permissions-Policy = "geolocation=(), microphone=(), camera=(), payment=(), usb=(), interest-cohort=()"
+    Cross-Origin-Opener-Policy = "same-origin"
+    Cross-Origin-Resource-Policy = "same-origin"
+
+# Hashed assets are immutable; the HTML shell must not be cached long.
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
