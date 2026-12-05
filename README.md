@@ -8,6 +8,8 @@ Manage BS Psychology OJT placements, requirements, document generation, and veri
 
 📘 **Full documentation:** [DOCUMENTATION.md](./DOCUMENTATION.md) — features, file responsibilities, configuration, deployment, development notes and known limitations.
 
+🔒 **Security:** [SECURITY.md](./SECURITY.md) — security practices, known limitations, required environment variables and how to report a vulnerability.
+
 ## Tech Stack
 
 - React 19 + TypeScript

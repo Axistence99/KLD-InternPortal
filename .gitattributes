@@ -144,3 +144,14 @@
 *.stl                filter=lfs diff=lfs merge=lfs -text
 *.nc                 filter=lfs diff=lfs merge=lfs -text
 *.mat                filter=lfs diff=lfs merge=lfs -text
+
+# ---------------------------------------------------------------------------
+# Secrets: key material and env files must never be checked in, and must never
+# be routed through LFS, where a pointer file would hide the mistake.
+# ---------------------------------------------------------------------------
+*.pem                -text
+*.key                -text
+*.p12                -text
+*.pfx                -text
+.env                 -text
+.env.*               -text

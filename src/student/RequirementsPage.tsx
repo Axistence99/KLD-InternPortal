@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ChangeEvent } from 'react'
 import { useDialog } from '../hooks/useDialog'
 import { documentStatusLabel, documentStatusTone } from '../lib/documentDisplay'
 import type { DocumentRecord } from '../types'
@@ -6,6 +6,13 @@ import { Badge, Icon } from '../components/primitives'
 import { PageHeading } from '../components/shared'
 
 type ChecklistTab = 'pre-deployment' | 'post-ojt'
+
+const ACCEPTED_UPLOAD_EXTENSIONS = ['.pdf', '.png', '.jpg', '.jpeg']
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+
+function formatMegabytes(bytes: number): string {
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
 
 /**
  * Student requirement checklist. Pre-deployment rows are owned by App because
@@ -24,6 +31,7 @@ export function RequirementsPage({ preDeploymentDocuments, onChangePreDeployment
   const [tab, setTab] = useState<ChecklistTab>('pre-deployment')
   const [documentBeingReplaced, setDocumentBeingReplaced] = useState<DocumentRecord | null>(null)
   const [replacementFileName, setReplacementFileName] = useState('')
+  const [replacementFileError, setReplacementFileError] = useState('')
 
   const documents = tab === 'pre-deployment' ? preDeploymentDocuments : postOjtDocuments
   const verifiedCount = documents.filter(document => document.status === 'Verified').length
@@ -31,8 +39,37 @@ export function RequirementsPage({ preDeploymentDocuments, onChangePreDeployment
   const closeReplacementDialog = () => {
     setDocumentBeingReplaced(null)
     setReplacementFileName('')
+    setReplacementFileError('')
   }
   const replacementDialogRef = useDialog(closeReplacementDialog)
+
+  /**
+   * Client-side gate only. The `accept` attribute is a hint the browser applies
+   * to the file picker but not to drag-and-drop, and nothing here is uploaded,
+   * so these checks protect the UI rather than a server. A real backend must
+   * repeat type/size validation and must never trust the filename: it can carry
+   * path separators and characters that break Content-Disposition headers.
+   */
+  const handleReplacementFileChosen = (event: ChangeEvent<HTMLInputElement>) => {
+    const selectedFile = event.target.files?.[0]
+    if (!selectedFile) {
+      setReplacementFileName('')
+      setReplacementFileError('')
+      return
+    }
+    if (!ACCEPTED_UPLOAD_EXTENSIONS.some(extension => selectedFile.name.toLowerCase().endsWith(extension))) {
+      setReplacementFileName('')
+      setReplacementFileError('Upload a PDF, PNG, or JPG file.')
+      return
+    }
+    if (selectedFile.size > MAX_UPLOAD_BYTES) {
+      setReplacementFileName('')
+      setReplacementFileError(`That file is ${formatMegabytes(selectedFile.size)}. The limit is 10 MB.`)
+      return
+    }
+    setReplacementFileName(selectedFile.name)
+    setReplacementFileError('')
+  }
 
   const submitReplacement = () => {
     if (!documentBeingReplaced || !replacementFileName) return
@@ -115,11 +152,12 @@ export function RequirementsPage({ preDeploymentDocuments, onChangePreDeployment
         <h2 id="replacement-title">Upload a clearer document</h2>
         <p>Replace <b>{documentBeingReplaced.name}</b>. The new file will return to the coordinator queue for review.</p>
         <label className={`replacement-drop ${replacementFileName ? 'has-file' : ''}`}>
-          <input type="file" accept=".pdf,.png,.jpg,.jpeg" onChange={event => setReplacementFileName(event.target.files?.[0]?.name || '')}/>
+          <input type="file" accept={ACCEPTED_UPLOAD_EXTENSIONS.join(',')} onChange={handleReplacementFileChosen}/>
           <Icon name={replacementFileName ? 'check' : 'upload'} size={25}/>
           <b>{replacementFileName || 'Choose a PDF or image file'}</b>
           <span>{replacementFileName ? 'Ready to submit as a replacement' : 'PDF, PNG, or JPG · Maximum 10 MB'}</span>
         </label>
+        {replacementFileError && <p className="validation error" role="alert">{replacementFileError}</p>}
         <div className="modal-actions">
           <button className="btn btn-outline" onClick={closeReplacementDialog}>Cancel</button>
           <button className="btn btn-primary" disabled={!replacementFileName} onClick={submitReplacement}>Submit for Review</button>

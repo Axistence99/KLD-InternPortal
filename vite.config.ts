@@ -27,6 +27,7 @@ export default defineConfig(({ mode }) => {
 react(),
       tailwindcss(),
       figmaSiteConfiguration(siteConfiguration),
+      securityMetaTags(),
       figmaErrorOverlayReplay(),
       figmaReactRefreshBoundaryFallback(),
       figmaMakeKitPlugin({ storiesGlob: '/src/**/*.stories.{ts,tsx,js,jsx}' }),
@@ -79,6 +80,51 @@ type FigmaSiteConfiguration = {
   }
   accessibility?: {
     addBypassLinks?: boolean
+  }
+}
+
+/**
+ * Injects security <meta> directives into the built document shell.
+ *
+ * GitHub Pages cannot set response headers, so CSP has to travel in the HTML as
+ * a <meta http-equiv> element, which browsers honour for the directives below.
+ * This is weaker than a header (it cannot express frame-ancestors or report-to)
+ * but it is the only option on a static host.
+ *
+ * script-src keeps 'unsafe-inline' because the Figma Make runtime and the
+ * dev-mode sourcemap path both emit inline <script> blocks; removing it breaks
+ * their bootstrapping. Inline <style> is always required by Tailwind/vite.
+ * Restricting default-src to 'self' still blocks remote script, style, font,
+ * frame and connect targets, which is the part that matters for injected markup.
+ */
+function securityMetaTags(): Plugin {
+  const CONTENT_SECURITY_POLICY = [
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline'",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com",
+    "img-src 'self' data:",
+    // fonts.googleapis.com is fetched as a stylesheet via CSS @import; Chromium
+    // applies connect-src to those requests as well as style-src.
+    "connect-src 'self' https://fonts.googleapis.com https://www.googletagmanager.com",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+  ].join('; ')
+
+  return {
+    name: 'security-meta-tags',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html) {
+        // The policy value contains no real quotes; script-src needs the single
+        // quotes around keywords and the attribute is delimited by double quotes.
+        return html.replace(
+          '</head>',
+          `    <meta http-equiv="Content-Security-Policy" content="${CONTENT_SECURITY_POLICY}">\n    <meta name="referrer" content="no-referrer">\n  </head>`,
+        )
+      },
+    },
   }
 }
 

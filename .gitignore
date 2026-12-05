@@ -3,6 +3,11 @@ dist/
 build/
 .cache/
 .env*
+.envrc
+*.pem
+*.key
+*.p12
+*.pfx
 .vite/
 vite.config.*.timestamp-*
 *.tsbuildinfo

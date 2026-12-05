@@ -4,7 +4,9 @@ A single-page web application ("Practicum Desk") for managing the BS Psychology 
 
 > **Current status: front-end prototype with mock data.** There is no backend, no API, no database and no authentication. All records live in React state in the browser and reset on reload. See [Known limitations](#known-limitations) before treating any output as an official record.
 
-This document describes the implementation as it exists in the repository at commit `980a376` (branch `chua`). Every command, file, environment variable and limitation below was verified against the code.
+This document describes the implementation as it exists in the repository at commit `d5ddde2` plus the security-hardening change (branch `chua`). Every command, file, environment variable and limitation below was verified against the code.
+
+> **Security posture, environment variables and vulnerability reporting are covered in [SECURITY.md](./SECURITY.md).**
 
 ---
 
