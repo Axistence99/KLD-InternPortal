@@ -179,6 +179,9 @@ A header configuration now ships in the repository for hosts that support it:
 - `public/_headers` — the same policy in the Cloudflare Pages / `_headers` convention
 - `public/_redirects` and a `netlify.toml` redirect — serve the app shell for unknown paths
 
+GitHub Pages *was* set to a branch source (`gh-pages`) for most of this project's life, so every
+push to `main` built and verified but never published. It is now set to **GitHub Actions**.
+
 `.github/workflows/deploy.yml` gains an optional `deploy-netlify` job that runs **only** when
 the `NETLIFY_AUTH_TOKEN` and `NETLIFY_SITE_ID` repository secrets are set; otherwise it logs a
 notice and is skipped. Deploying there closes this gap. Until then, treat the GitHub Pages
@@ -195,8 +198,8 @@ The optional Google Analytics injection in `vite.config.ts` still references
 requested. Remove that origin if analytics is never enabled.
 
 ### 3.11 CI actions pinned to commit SHAs — resolved
-All actions are pinned to full commit SHAs with the original tag kept as a trailing comment
-(`actions/checkout@11d5960…`), so a moved or compromised tag cannot execute new code in the
+All actions are pinned to full commit SHAs with the original tag kept as a trailing comment (`checkout@v5`, `setup-node@v5`, `pnpm/action-setup@v5`, `configure-pages@v6`, `upload-pages-artifact@v4`, `deploy-pages@v5`)
+(`actions/checkout@fbc6f39…`), so a moved or compromised tag cannot execute new code in the
 deploy job. Dependabot or Renovate is the usual way to keep these current.
 
 ### 3.12 The git history retains the commit that added this site's deploy workflow

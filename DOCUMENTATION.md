@@ -498,10 +498,12 @@ Workflow: `.github/workflows/deploy.yml`, named **Deploy to GitHub Pages**.
 - **Triggers:** push to `main`, or manual `workflow_dispatch`
 - **Permissions:** `contents: read`, `pages: write`, `id-token: write`; concurrency group `pages`
 - **Build job:** checkout → setup pnpm 10.34.3 → setup Node 22 with pnpm cache → `pnpm install --frozen-lockfile` → `pnpm run build` with `GITHUB_PAGES=true` → **detect the repo's Pages publishing source** by calling `GET /repos/{repo}/pages` with `GITHUB_TOKEN`
-- **Conditional behaviour:** if the detected `build_type` is `workflow`, it configures Pages and uploads `./dist` as the artifact, and the `deploy` job runs `actions/deploy-pages@v4`. Otherwise it only logs a notice that the production build succeeded and that Pages is set to a *branch* source.
+- **Conditional behaviour:** if the detected `build_type` is `workflow`, it configures Pages and uploads `./dist` as the artifact, and the `deploy` job runs `actions/deploy-pages@v5`. Otherwise the Pages steps are skipped and the `deploy` job does not run.
 - **`public/.nojekyll`** is present so Pages does not strip underscore-prefixed paths.
 
-**Practical consequence:** the workflow auto-deploys only when *Settings → Pages → Source* is set to **GitHub Actions**. If it is set to a branch (this repo also has a `gh-pages` branch at `521225c` from an earlier setup), pushes to `main` still build and verify but do **not** deploy — the workflow prints a notice saying so.
+**Practical consequence:** the workflow deploys only when *Settings → Pages → Source* is set to **GitHub Actions**. This repository was originally on a branch source (`gh-pages`), so pushes to `main` built and verified but did not publish; the source was switched to GitHub Actions on 2026-12-06.
+
+All actions are pinned to full commit SHAs: `checkout@v5`, `setup-node@v5`, `pnpm/action-setup@v5`, `configure-pages@v6`, `upload-pages-artifact@v4`, `deploy-pages@v5`.
 
 Live site: `https://world-dash-two.github.io/KLD-OJT/`
 
