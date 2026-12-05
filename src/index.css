@@ -502,3 +502,124 @@ html,body{overflow-x:clip}
   .login-options button,.text-btn{min-height:44px;display:inline-flex;align-items:center;font-size:12px}
   .validation{font-size:11px}
 }
+
+/* ==========================================================================
+   Consistency pass.
+   Measured first, then standardised. Buttons, cards, badges and the nav rail
+   were already uniform (one radius, one shadow, one weight, one transition);
+   the gaps were focus visibility, missing hover states and input sizing.
+   ========================================================================== */
+
+:root{
+  /* Interaction tokens. Values match what the design already uses, so this
+     names the scale rather than changing it. */
+  --radius-control:2px;      /* buttons, inputs, nav, badges */
+  --radius-card:2px;         /* panels, cards, requirement rows */
+  --ease:0s cubic-bezier(.2,.6,.35,1);
+  --ring:0 0 0 3px rgba(23,77,54,.28);
+  --ring-offset:2px;
+}
+
+/* --- Focus: every control gets the same visible ring ---------------------
+   Previously only `.input-wrap:focus-within` and the LOI fields had any
+   indicator; 9 controls (unwrapped inputs, filter selects, search boxes) had
+   their outline removed with nothing in its place. Keyboard users could not
+   see where they were. `:focus-visible` keeps it off mouse clicks. */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+.dropzone:focus-visible,
+.file-link:focus-visible,
+.review-drawer:focus-visible,
+[tabindex]:focus-visible{
+  outline:2px solid var(--green);
+  outline-offset:var(--ring-offset);
+}
+/* Wrapped fields already draw a ring on the container; avoid doubling it. */
+.input-wrap input:focus-visible{outline:none}
+.input-wrap:focus-within{border-color:var(--green);box-shadow:var(--ring)}
+.filterbar select:focus-visible,
+.filterbar>input:focus-visible,
+.generator-controls select:focus-visible,
+.loi-form input:focus-visible,
+.loi-form textarea:focus-visible,
+.review-meta textarea:focus-visible{
+  outline:none;border-color:var(--green);box-shadow:var(--ring)
+}
+.searchbox:focus-within{border-color:var(--green);box-shadow:var(--ring)}
+.searchbox input:focus-visible{outline:none}
+
+/* --- Hover: controls that had none -------------------------------------- */
+.role-pill:hover,.bell:hover,.icon-button:hover{border-color:var(--green);background:#f7f4eb;color:var(--green)}
+.text-btn:hover{color:var(--green2);text-decoration:underline;text-underline-offset:3px}
+.login-options button:hover{text-decoration:underline;text-underline-offset:3px}
+.input-wrap button:hover{color:var(--green)}
+.tabs button:hover{color:var(--green);border-bottom-color:#c9ac62}
+.dropzone:hover,.file-link:hover,.template-row:hover{background:#eef3eb;border-color:var(--green)}
+.requirement-item:hover{border-color:#a9c9b4}
+.quick-buttons button:hover,.action-list button:hover{transform:translateY(-1px)}
+.action-list button:hover{background:#f7f4eb}
+@media(hover:none){
+  /* Touch devices get no lift; keep the colour change only. */
+  .company-card:hover,.quick-buttons button:hover,.action-list button:hover,.btn-primary:hover{transform:none}
+}
+
+/* --- Disabled: one treatment across every control ----------------------- */
+.btn:disabled,.btn[aria-disabled="true"],
+button:disabled{
+  opacity:.5;
+  cursor:not-allowed;
+  transform:none!important;
+  box-shadow:none!important;
+}
+.btn-primary:disabled{background:#9db3a7}
+.btn-outline:disabled{border-color:var(--border);color:#8c968f}
+
+/* --- Inputs: one height, one radius, one text size ---------------------- */
+.filterbar select,.filterbar>input,.generator-controls select,
+.searchbox,.loi-form input,.loi-form textarea,.review-meta textarea{
+  border-radius:var(--radius-control);
+  border:1px solid var(--border);
+  min-height:44px;
+  font-size:12px;
+  transition:border-color .18s,box-shadow .18s;
+}
+.loi-form textarea,.review-meta textarea{min-height:96px;padding:10px;line-height:1.5}
+.filterbar select,.filterbar>input,.generator-controls select{padding:0 12px}
+.searchbox{height:44px}
+.searchbox input{font-size:12px}
+
+/* --- Error / success states: one shape ---------------------------------- */
+.input-wrap.input-error{border-color:var(--rose);box-shadow:0 0 0 3px rgba(196,61,77,.16)}
+.validation{font-size:11px;margin-top:6px}
+.validation.error{color:var(--rose)}
+.field-success{border-color:var(--green2);box-shadow:0 0 0 3px rgba(27,101,69,.16)}
+
+/* --- Loading: the app has no async work, so the only honest "pending" is
+   the in-flight click state on submit buttons. Keeps it from double-firing
+   and gives feedback until the next render. ----------------------------- */
+.btn.is-busy{position:relative;color:transparent!important;pointer-events:none}
+.btn.is-busy:after{
+  content:"";position:absolute;width:14px;height:14px;border-radius:50%;
+  border:2px solid rgba(255,255,255,.45);border-top-color:#fff;
+  animation:btn-spin .6s linear infinite;
+}
+.btn-outline.is-busy:after,.btn.is-busy[disabled]:after{border-color:rgba(23,77,54,.25);border-top-color:var(--green)}
+@keyframes btn-spin{to{transform:rotate(360deg)}}
+
+/* --- Unified transition curve for interactive elements ------------------ */
+.btn,.icon-button,.bell,.role-pill,.tabs button,.file-link,.dropzone,
+.sidebar nav button,.company-card,.quick-buttons button,.action-list button,
+.template-row,.requirement-item{
+  transition-property:background-color,border-color,color,box-shadow,transform;
+  transition-duration:.18s;
+  transition-timing-function:cubic-bezier(.2,.6,.35,1);
+}
+
+/* --- Respect reduced-motion -------------------------------------------- */
+@media(prefers-reduced-motion:reduce){
+  *,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+  .btn-primary:hover,.company-card:hover,.quick-buttons button:hover,.action-list button:hover{transform:none}
+}
