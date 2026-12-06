@@ -1,6 +1,7 @@
 import { useRef, useState, type ChangeEvent } from 'react'
 import { EmptyState, PrototypeNotice } from '../components/feedback'
 import { useDialog } from '../hooks/useDialog'
+import { api, ApiError } from '../lib/api'
 import { documentStatusLabel, documentStatusTone } from '../lib/documentDisplay'
 import type { DocumentRecord } from '../types'
 import { Badge, Icon } from '../components/primitives'
@@ -23,11 +24,11 @@ function formatMegabytes(bytes: number): string {
  * The "uploaded on" dates are derived from the row index because the prototype
  * has no real upload timestamps — replace once files come from a server.
  */
-export function RequirementsPage({ preDeploymentDocuments, onChangePreDeploymentDocuments, postOjtDocuments, onChangePostOjtDocuments }: {
+export function RequirementsPage({ preDeploymentDocuments, postOjtDocuments, onReload }: {
   preDeploymentDocuments: DocumentRecord[]
-  onChangePreDeploymentDocuments: (documents: DocumentRecord[]) => void
   postOjtDocuments: DocumentRecord[]
-  onChangePostOjtDocuments: (documents: DocumentRecord[]) => void
+  /** Re-reads the checklist from the API after a successful upload. */
+  onReload: () => void | Promise<void>
 }) {
   const [tab, setTab] = useState<ChecklistTab>('pre-deployment')
   const [documentBeingReplaced, setDocumentBeingReplaced] = useState<DocumentRecord | null>(null)
@@ -81,16 +82,33 @@ export function RequirementsPage({ preDeploymentDocuments, onChangePreDeployment
     setReplacementFileError('')
   }
 
-  const submitReplacement = () => {
-    if (!documentBeingReplaced || !replacementFileName) return
-    const updated = documents.map(document =>
-      document.name === documentBeingReplaced.name
-        ? { ...document, file: replacementFileName, status: 'Pending Review' as const, remarks: undefined }
-        : document,
-    )
-    if (tab === 'pre-deployment') onChangePreDeploymentDocuments(updated)
-    else onChangePostOjtDocuments(updated)
-    closeReplacementDialog()
+  /**
+   * The upload is written to the database first and the list is re-read after.
+   * Optimistically patching local state would show "Pending Review" even if the
+   * server rejected the request, which is the fake-success defect the audit
+   * flagged. `documentId` is carried in the record so the right row is targeted.
+   */
+  const [uploadError, setUploadError] = useState('')
+  const [uploading, setUploading] = useState(false)
+
+  const submitReplacement = async () => {
+    if (!documentBeingReplaced || !replacementFileName || uploading) return
+    const id = (documentBeingReplaced as DocumentRecord & { id?: string }).id
+    if (!id) {
+      setUploadError('This requirement has no database record yet.')
+      return
+    }
+    setUploading(true)
+    setUploadError('')
+    try {
+      await api.uploadRequirement(id, replacementFileName)
+      closeReplacementDialog()
+      await onReload()
+    } catch (error) {
+      setUploadError(error instanceof ApiError ? error.message : 'Upload failed')
+    } finally {
+      setUploading(false)
+    }
   }
 
   return <>
@@ -200,7 +218,10 @@ export function RequirementsPage({ preDeploymentDocuments, onChangePreDeployment
         {replacementFileError && <p className="validation error" role="alert" style={{ color: '#c43d4d', fontSize: '11px', marginTop: '8px' }}>{replacementFileError}</p>}
         <div className="modal-actions">
           <button className="btn btn-outline" onClick={closeReplacementDialog}>Cancel</button>
-          <button className="btn btn-primary" disabled={!replacementFileName} onClick={submitReplacement}>Submit for Review</button>
+          {uploadError && <div className="validation error" role="alert">{uploadError}</div>}
+          <button className="btn btn-primary" disabled={!replacementFileName || uploading} onClick={() => void submitReplacement()}>
+            {uploading ? 'Submitting…' : 'Submit for Review'}
+          </button>
         </div>
       </div>
     </div>}

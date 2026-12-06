@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import { QUICK_REJECTION_REMARKS, REVIEW_QUEUE } from '../data/mockData'
+import { QUICK_REJECTION_REMARKS } from '../data/mockData'
+import { api, ApiError, type ApiQueueRow } from '../lib/api'
+import { useApi } from '../hooks/useApi'
 import { useDialog } from '../hooks/useDialog'
 import { reviewQueueTone } from '../lib/documentDisplay'
 import type { ReviewDecision, ReviewQueueRow } from '../types'
@@ -17,10 +19,21 @@ import { PageHeading } from '../components/shared'
  * queue showing "Pending" for a document the coordinator had just approved,
  * while the student's own list showed it as Verified.
  */
-export function VerificationQueuePage({ onReviewDocument }: {
-  onReviewDocument: (document: string, decision: ReviewDecision, remarks?: string) => void
-}) {
-  const [rows, setRows] = useState<ReviewQueueRow[]>(REVIEW_QUEUE)
+export function VerificationQueuePage() {
+  /**
+   * The queue is everything in the database with status 'Pending Review'. It used
+   * to be a constant copied into state, so an approval changed the badge and the
+   * student's list but left the row in the queue after a refresh.
+   */
+  const { data, loading, error, reload } = useApi(() => api.queue(), [])
+  const rows: ReviewQueueRow[] = (data?.queue ?? []).map(row => ({
+    studentName: row.studentName,
+    studentId: row.studentId,
+    document: row.document,
+    submittedAt: row.submittedAt ? new Date(row.submittedAt).toLocaleDateString() : '—',
+    status: 'Pending',
+    id: row.id,
+  })) as ReviewQueueRow[]
   const [rowUnderReview, setRowUnderReview] = useState<ReviewQueueRow | null>(null)
   const [remarks, setRemarks] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
@@ -44,23 +57,37 @@ export function VerificationQueuePage({ onReviewDocument }: {
   }
   const reviewDialogRef = useDialog(closeReviewDialog)
 
-  const applyVerdict = (decision: ReviewDecision, decisionRemarks?: string) => {
-    if (!rowUnderReview) return
-    onReviewDocument(rowUnderReview.document, decision, decisionRemarks)
-    setRows(current => current.map(row =>
-      row.studentId === rowUnderReview.studentId && row.document === rowUnderReview.document
-        ? { ...row, status: decision === 'Verified' ? 'Verified' : 'Rejected' }
-        : row,
-    ))
-    closeReviewDialog()
+  const [verdictError, setVerdictError] = useState('')
+  const [submittingVerdict, setSubmittingVerdict] = useState(false)
+
+  /**
+   * The verdict is written to the database, then the queue is re-read. Nothing is
+   * patched optimistically: if the server refuses the request, the dialog stays
+   * open and says why, instead of closing as though it had worked.
+   */
+  const applyVerdict = async (decision: ReviewDecision, decisionRemarks?: string) => {
+    if (!rowUnderReview || submittingVerdict) return
+    const id = (rowUnderReview as ReviewQueueRow & { id?: string }).id
+    if (!id) { setVerdictError('This row has no database record.'); return }
+    setSubmittingVerdict(true)
+    setVerdictError('')
+    try {
+      await api.review(id, decision, decisionRemarks)
+      closeReviewDialog()
+      await reload()
+    } catch (caught) {
+      setVerdictError(caught instanceof ApiError ? caught.message : 'Could not save the verdict')
+    } finally {
+      setSubmittingVerdict(false)
+    }
   }
 
-  const approveDocument = () => applyVerdict('Verified')
+  const approveDocument = () => void applyVerdict('Verified')
 
   const rejectDocument = () => {
     const trimmedRemarks = remarks.trim()
     if (!trimmedRemarks) return
-    applyVerdict('Rejected', trimmedRemarks)
+    void applyVerdict('Rejected', trimmedRemarks)
   }
 
   return <>
@@ -79,6 +106,13 @@ export function VerificationQueuePage({ onReviewDocument }: {
         <option value="Rejected">Rejected</option>
       </select>
     </div>
+
+    {loading && <div className="empty-state" role="status">Loading the verification queue…</div>}
+    {error && <div className="success-banner" role="alert">
+      <Icon name="x"/>
+      <div><b>Could not load the queue</b><span>{error}</span></div>
+      <button className="text-btn" onClick={() => void reload()}>Try again</button>
+    </div>}
 
     <section className="panel table-wrap">
       <table>
@@ -143,7 +177,11 @@ export function VerificationQueuePage({ onReviewDocument }: {
               <p><b>Verification reminder</b><span>Confirm the document is complete, readable, and includes all required signatures.</span></p>
             </div>
 
-            <button className="btn btn-success btn-full" onClick={approveDocument}><Icon name="check"/> Approve &amp; verify</button>
+            {verdictError && <div className="validation error" role="alert">{verdictError}</div>}
+
+            <button className="btn btn-success btn-full" disabled={submittingVerdict} onClick={approveDocument}>
+              <Icon name="check"/> {submittingVerdict ? 'Saving…' : 'Approve & verify'}
+            </button>
 
             <div className="reject-section">
               <label htmlFor="rejection-remarks">Rejection remarks</label>
@@ -158,7 +196,7 @@ export function VerificationQueuePage({ onReviewDocument }: {
                 onChange={event => setRemarks(event.target.value)}
                 placeholder="Add or customize coordinator remarks..."
               />
-              <button className="btn btn-danger btn-full" disabled={!remarks.trim()} onClick={rejectDocument}>
+              <button className="btn btn-danger btn-full" disabled={!remarks.trim() || submittingVerdict} onClick={rejectDocument}>
                 Reject Document &amp; Notify Student
               </button>
             </div>

@@ -24,3 +24,12 @@ logs/
 # beside it.
 /.plugins/
 /.opencode-skills/
+
+# Server (Express + MongoDB)
+server/node_modules/
+# The local end-to-end harness is a dev aid, not part of the app.
+server/e2e-server.mjs
+
+# The example template is intentionally tracked: it documents required variables
+# without containing a single secret. Real .env files above stay ignored.
+!server/.env.example

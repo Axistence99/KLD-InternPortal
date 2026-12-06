@@ -41,18 +41,41 @@ const NOTIFICATIONS = [
  * at >=801px, an off-canvas drawer below), breadcrumb, notification menu and
  * role switcher. Page bodies are passed as children.
  */
-export function Shell({ role, onChangeRole, activePage, onChangePage, children }: {
+export function Shell({
+  role, onChangeRole, onSignOut, activePage, onChangePage, user, pendingReviews, children,
+}: {
   role: PortalRole
   onChangeRole: (role: Role) => void
+  onSignOut: () => void | Promise<void>
   activePage: number
   onChangePage: (page: number) => void
+  /** The signed-in account from the API. Overrides the hard-coded placeholder. */
+  user?: { name: string; studentId?: string | null }
+  /** Live count for the verification-queue badge, from /api/stats. */
+  pendingReviews?: number
   children: ReactNode
 }) {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
 
   const navItems = role === 'student' ? STUDENT_NAV : ADMIN_NAV
+
+  /**
+   * The badge on the verification-queue tab. It used to be `count: 48` in the nav
+   * constant, which is why the coordinator's rail showed 46 next to an empty
+   * queue. Only this one item ever has a badge; the number comes from the API and
+   * is refreshed by the portal.
+   */
+  const navBadge = (label: string): number | undefined =>
+    label === 'Verification Queue' ? pendingReviews : undefined
   const copy = WORKSPACE_COPY[role]
+
+  /** Initials from the account name, e.g. "Maria Clara Santos" -> "MS". */
+  const initials = user?.name
+    ? user.name.trim().split(/\s+/).filter(Boolean).map(part => part[0]).slice(0, 2).join('').toUpperCase()
+    : copy.avatarInitials
+  const profileName = user?.name ?? copy.profileName
+  const profileDetail = (user?.studentId ?? null) || copy.profileDetail
   const activeItem = navItems[activePage]
 
   const goToPage = (page: number) => {
@@ -79,16 +102,23 @@ export function Shell({ role, onChangeRole, activePage, onChangePage, children }
             <Icon name={item.icon}/>
             <span className="nav-text">
               <span className="nav-label-text">{item.label}</span>
-              {item.count !== undefined && <i>{item.count}</i>}
+              {navBadge(item.label) !== undefined && <i>{navBadge(item.label)}</i>}
             </span>
           </button>,
         )}
       </nav>
       <div className="sidebar-help"><Icon name="shield"/><div><b>Need assistance?</b><span>Contact Student Industry Relations</span></div></div>
+      {/* The real signed-in account, falling back to the placeholder only when
+          a caller did not pass one (which no portal does any more). */}
       <div className="sidebar-profile">
-        <div className="avatar">{copy.avatarInitials}</div>
-        <div><b>{copy.profileName}</b><span>{copy.profileDetail}</span></div>
-        <Icon name="chevron" size={15}/>
+        <div className="avatar">{initials}</div>
+        <div><b>{profileName}</b><span>{profileDetail}</span></div>
+        <button
+          className="icon-button signout-button"
+          onClick={() => void onSignOut()}
+          aria-label="Sign out"
+          title="Sign out"
+        ><Icon name="arrow" size={15}/></button>
       </div>
     </aside>
 

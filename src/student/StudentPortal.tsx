@@ -12,26 +12,43 @@ const StudentPage = {
   Requirements: 2,
 } as const
 
-export function StudentPortal({ onChangeRole, preDeploymentDocuments, onChangePreDeploymentDocuments, postOjtDocuments, onChangePostOjtDocuments, certificateIssued }: {
+/**
+ * Student workspace.
+ *
+ * The documents used to be lifted into App.tsx state and written to by the
+ * coordinator. They now come from the API and are reloaded after any write that
+ * could have changed them, so what the student sees is what the server holds.
+ */
+export function StudentPortal({
+  onChangeRole, onSignOut, preDeploymentDocuments, postOjtDocuments,
+  certificateIssued, onReload, student,
+}: {
   onChangeRole: (role: Role) => void
+  onSignOut: () => void | Promise<void>
   preDeploymentDocuments: DocumentRecord[]
-  onChangePreDeploymentDocuments: (documents: DocumentRecord[]) => void
   postOjtDocuments: DocumentRecord[]
-  onChangePostOjtDocuments: (documents: DocumentRecord[]) => void
   certificateIssued: boolean
+  onReload: () => void | Promise<void>
+  student: { name: string; studentId: string | null; completedHours: number; requiredHours: number }
 }) {
   // Opens on the requirement checklist, matching the previous behaviour.
   const [activePage, setActivePage] = useState<number>(StudentPage.Requirements)
 
-  return <Shell role="student" onChangeRole={onChangeRole} activePage={activePage} onChangePage={setActivePage}>
-    {activePage === StudentPage.CompanySelection && <CompanySelectionPage/>}
+  return <Shell
+    role="student"
+    onChangeRole={onChangeRole}
+    onSignOut={onSignOut}
+    activePage={activePage}
+    onChangePage={setActivePage}
+    user={student}
+  >
+    {activePage === StudentPage.CompanySelection && <CompanySelectionPage onReload={onReload}/>}
     {activePage === StudentPage.Documents && <DocumentsPage certificateIssued={certificateIssued}/>}
     {activePage === StudentPage.Requirements && (
       <RequirementsPage
         preDeploymentDocuments={preDeploymentDocuments}
-        onChangePreDeploymentDocuments={onChangePreDeploymentDocuments}
         postOjtDocuments={postOjtDocuments}
-        onChangePostOjtDocuments={onChangePostOjtDocuments}
+        onReload={onReload}
       />
     )}
   </Shell>

@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Shell } from '../components/Shell'
-import type { ReviewDecision, Role } from '../types'
+import { api } from '../lib/api'
+import type { Role } from '../types'
 import { AdminDashboardPage } from './AdminDashboardPage'
 import { AuditLogsPage } from './AuditLogsPage'
 import { BatchGeneratorPage } from './BatchGeneratorPage'
@@ -20,24 +21,53 @@ export const AdminPage = {
   AuditLogs: 6,
 } as const
 
-export function AdminPortal({ onChangeRole, onReviewDocument, issuedCertificates, onIssueCertificates, currentStudentCertificateIssued }: {
+/**
+ * Coordinator workspace.
+ *
+ * Every screen now reads from the API. Writes (approving a document, editing a
+ * quota, issuing a certificate) go to the server and the screen reloads, so the
+ * coordinator can no longer see a change that did not actually happen.
+ */
+export function AdminPortal({
+  onChangeRole, onSignOut, user,
+}: {
   onChangeRole: (role: Role) => void
-  onReviewDocument: (document: string, decision: ReviewDecision, remarks?: string) => void
-  issuedCertificates: Set<string>
-  onIssueCertificates: (studentNames: string[]) => void
-  currentStudentCertificateIssued: boolean
+  onSignOut: () => void | Promise<void>
+  user: { name: string }
 }) {
   const [activePage, setActivePage] = useState<number>(AdminPage.Dashboard)
+  /**
+   * The pending-review badge in the rail. Fetched here rather than in each page so
+   * it stays correct whichever screen the coordinator is looking at.
+   */
+  const [pendingReviews, setPendingReviews] = useState<number | undefined>(undefined)
 
-  return <Shell role="admin" onChangeRole={onChangeRole} activePage={activePage} onChangePage={setActivePage}>
+  useEffect(() => {
+    let cancelled = false
+    api.stats()
+      .then(({ stats }) => {
+        if (cancelled) return
+        setPendingReviews(stats.find(entry => entry.key === 'pending')?.value)
+      })
+      .catch(() => { /* the badge is optional; the page itself reports errors */ })
+    return () => { cancelled = true }
+  }, [activePage])
+
+  return <Shell
+    role="admin"
+    onChangeRole={onChangeRole}
+    onSignOut={onSignOut}
+    activePage={activePage}
+    onChangePage={setActivePage}
+    user={user}
+    pendingReviews={pendingReviews}
+  >
     {activePage === AdminPage.Dashboard && <AdminDashboardPage onNavigate={setActivePage}/>}
     {activePage === AdminPage.Companies && <CompaniesAdminPage/>}
-    {activePage === AdminPage.VerificationQueue && <VerificationQueuePage onReviewDocument={onReviewDocument}/>}
+    {activePage === AdminPage.VerificationQueue && <VerificationQueuePage/>}
     {activePage === AdminPage.Deployment && <DeploymentPage/>}
     {activePage === AdminPage.BatchGenerator && <BatchGeneratorPage/>}
-    {activePage === AdminPage.CertificateGenerator && (
-      <CertificateGeneratorPage issuedCertificates={issuedCertificates} onIssueCertificates={onIssueCertificates}/>
-    )}
-    {activePage === AdminPage.AuditLogs && <AuditLogsPage certificateIssued={currentStudentCertificateIssued}/>}
+    {activePage === AdminPage.CertificateGenerator && <CertificateGeneratorPage/>}
+    {activePage === AdminPage.AuditLogs && <AuditLogsPage/>}
   </Shell>
 }

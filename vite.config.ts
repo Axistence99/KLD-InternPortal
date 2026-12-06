@@ -99,13 +99,30 @@ type FigmaSiteConfiguration = {
  * the optional analytics ID in site.json; it is unused today.
  */
 function securityMetaTags(): Plugin {
+  /**
+   * `connect-src` must list the API origin, or the browser blocks every request
+   * the app makes to it. Before the backend existed `'self'` was correct; now the
+   * API lives on a different origin, so it is read from VITE_API_URL at build time.
+   * The literal 'self' stays first so the policy still works when the API is
+   * served from the same origin as the app.
+   */
+  const apiOrigin = (() => {
+    const configured = process.env.VITE_API_URL
+    if (!configured) return []
+    try {
+      return [new URL(configured).origin]
+    } catch {
+      return []
+    }
+  })()
+
   const CONTENT_SECURITY_POLICY = [
     "default-src 'self'",
     "script-src 'self' 'unsafe-inline'",
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self'",
     "img-src 'self' data:",
-    "connect-src 'self' https://www.googletagmanager.com",
+    ["connect-src 'self' https://www.googletagmanager.com", ...apiOrigin].join(' '),
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

@@ -1,0 +1,183 @@
+import 'dotenv/config'
+import { connect, disconnect } from './db.js'
+import { hashPassword } from './auth.js'
+import { Activity, Certificate, Company, Requirement, User } from './models.js'
+
+/**
+ * Seeds the database with the same data the prototype shipped with, so the UI
+ * looks identical after the migration. Safe to re-run: every collection is
+ * cleared first, which is why it refuses to run against production.
+ */
+
+if (process.env.NODE_ENV === 'production' && process.env.ALLOW_PROD_SEED !== 'true') {
+  console.error('Refusing to seed a production database. Set ALLOW_PROD_SEED=true to override.')
+  process.exit(1)
+}
+
+const COMPANIES = [
+  { name: 'Metro Dasmariñas Medical Center', address: 'Salitran II, Dasmariñas', contactPerson: 'Dr. E. Villanueva', field: 'Clinical Support', quota: 10, occupied: 6 },
+  { name: 'De La Salle University – Dasmariñas', address: 'Bagong Bayan, Dasmariñas', contactPerson: 'Ms. Ana P. Lopez', field: 'Guidance & Counseling', quota: 6, occupied: 3 },
+  { name: 'Cavite Provincial HR Office', address: 'Trece Martires City', contactPerson: 'Mr. Ramon S. Diaz', field: 'Human Resources', quota: 12, occupied: 5 },
+  { name: 'Unilever Philippines, Inc.', address: 'General Trias, Cavite', contactPerson: 'Ms. Karen Lim', field: 'Industrial Psychology', quota: 8, occupied: 8 },
+  { name: 'Wellness First Psychological Services', address: 'Imus City, Cavite', contactPerson: 'Dr. M. Garcia', field: 'Clinical Support', quota: 5, occupied: 3 },
+]
+
+const PRE_DEPLOYMENT = [
+  'Signed Letter of Intent (LOI)',
+  'Curriculum Vitae',
+  'Medical Clearance / Health Certificate',
+  'Student Insurance Policy / Official Receipt',
+  'Signed KLD Memorandum of Agreement (MOA)',
+  "Parent's / Guardian's Consent Form (Signed)",
+  'Certificate of Good Moral Character',
+]
+
+const POST_OJT = [
+  'Daily Time Record (DTR)',
+  'Accomplishment Report',
+  'Certificate of Completion',
+  'Evaluation Form from Supervisor',
+]
+
+async function seed() {
+  await connect()
+  console.log('Connected. Clearing existing collections…')
+
+  await Promise.all([
+    Activity.deleteMany({}),
+    Certificate.deleteMany({}),
+    Requirement.deleteMany({}),
+    User.deleteMany({}),
+    Company.deleteMany({}),
+  ])
+
+  const companies = await Company.create(COMPANIES)
+  console.log(`Created ${companies.length} companies`)
+
+  const studentPassword = process.env.SEED_STUDENT_PASSWORD ?? 'Student#2025'
+  const coordinatorPassword = process.env.SEED_COORDINATOR_PASSWORD ?? 'Coordinator#2025'
+
+  const medicalCenter = companies.find(c => c.name.startsWith('Metro Dasmariñas'))
+
+  const student = await User.create({
+    name: 'Maria Clara Santos',
+    email: process.env.SEED_STUDENT_EMAIL ?? 'maria.santos@kld.edu.ph',
+    studentId: '2024-00142',
+    passwordHash: await hashPassword(studentPassword),
+    role: 'student',
+    company: medicalCenter._id,
+    field: medicalCenter.field,
+    completedHours: 320,
+    requiredHours: 400,
+    completedOn: 'May 20, 2025',
+  })
+
+  const coordinator = await User.create({
+    name: 'Mark Joven S. Dela Cruz',
+    email: process.env.SEED_COORDINATOR_EMAIL ?? 'coordinator@kld.edu.ph',
+    passwordHash: await hashPassword(coordinatorPassword),
+    role: 'coordinator',
+  })
+
+  console.log(`Created student ${student.email} and coordinator ${coordinator.email}`)
+
+  // A few extra students so the deployment tracker and stats are not empty.
+  const extras = []
+  const roster = [
+    { name: 'Juan Miguel Reyes', email: 'juan.reyes@kld.edu.ph', studentId: '2024-00143', hours: 400 },
+    { name: 'Andrea Lyn Cruz', email: 'andrea.cruz@kld.edu.ph', studentId: '2024-00144', hours: 400 },
+    { name: 'Kyle Adrian Mercado', email: 'kyle.mercado@kld.edu.ph', studentId: '2024-00145', hours: 210 },
+    { name: 'Bea Camille Dizon', email: 'bea.dizon@kld.edu.ph', studentId: '2024-00146', hours: 388 },
+  ]
+  for (const [index, person] of roster.entries()) {
+    const company = companies[(index + 1) % companies.length]
+    extras.push(await User.create({
+      name: person.name,
+      email: person.email,
+      studentId: person.studentId,
+      passwordHash: student.passwordHash,
+      role: 'student',
+      company: company._id,
+      field: company.field,
+      completedHours: person.hours,
+      requiredHours: 400,
+      completedOn: person.hours >= 400 ? 'May 24, 2025' : null,
+    }))
+  }
+
+  // Maria keeps the same partial progress the prototype showed: some verified,
+  // one rejected with a remark, one still pending.
+  const preRows = PRE_DEPLOYMENT.map((name, index) => {
+    const verified = index < 3
+    const rejected = index === 3
+    return {
+      student: student._id,
+      name,
+      phase: 'pre',
+      order: index,
+      file: verified || rejected ? name.replace(/[^\w]+/g, '_') + '.pdf' : '',
+      status: verified ? 'Verified' : rejected ? 'Rejected' : 'Not Submitted',
+      remarks: rejected ? 'The receipt is blurry. Please upload a clear scan.' : undefined,
+      submittedAt: verified || rejected ? new Date() : null,
+      reviewedBy: verified || rejected ? coordinator._id : null,
+      reviewedAt: verified || rejected ? new Date() : null,
+    }
+  })
+  const postRows = POST_OJT.map((name, index) => ({
+    student: student._id,
+    name,
+    phase: 'post',
+    order: index,
+  }))
+
+  const allRequirementRows = [...preRows, ...postRows]
+
+  // Extra students get a full checklist, with a couple left pending so the
+  // coordinator's queue has real work in it.
+  for (const [index, extra] of extras.entries()) {
+    for (const [rowIndex, name] of PRE_DEPLOYMENT.entries()) {
+      const pending = index < 2 && rowIndex < 2
+      allRequirementRows.push({
+        student: extra._id,
+        name,
+        phase: 'pre',
+        order: rowIndex,
+        file: pending ? name.replace(/[^\w]+/g, '_') + '.pdf' : 'document.pdf',
+        status: pending ? 'Pending Review' : 'Verified',
+        submittedAt: pending ? new Date() : null,
+      })
+    }
+    for (const [rowIndex, name] of POST_OJT.entries()) {
+      allRequirementRows.push({
+        student: extra._id,
+        name,
+        phase: 'post',
+        order: rowIndex,
+      })
+    }
+  }
+
+  const requirements = await Requirement.create(allRequirementRows)
+  console.log(`Created ${requirements.length} requirement rows`)
+
+  await Activity.create({
+    actor: coordinator.name,
+    actorId: coordinator._id,
+    action: 'Seeded the database',
+    target: `${companies.length} companies, ${extras.length + 1} students`,
+    ipAddress: '127.0.0.1',
+  })
+
+  console.log('\nSeed complete. Sign in with:')
+  console.log(`  student:     ${student.email} / ${studentPassword}`)
+  console.log(`  coordinator: ${coordinator.email} / ${coordinatorPassword}`)
+  console.log('\nChange these passwords before showing the app to anyone.')
+
+  await disconnect()
+}
+
+seed().catch(async error => {
+  console.error('Seed failed:', error)
+  await disconnect().catch(() => {})
+  process.exit(1)
+})

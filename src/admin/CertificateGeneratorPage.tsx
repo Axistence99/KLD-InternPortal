@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { CERTIFICATE_ELIGIBLE_STUDENTS, CURRENT_STUDENT } from '../data/mockData'
+import { api, ApiError } from '../lib/api'
+import { useApi } from '../hooks/useApi'
 import type { CertificateStudent } from '../types'
 import { CertificateModal } from '../student/DocumentsPage'
 import { Badge, Icon } from '../components/primitives'
@@ -8,39 +9,82 @@ import { PageHeading, ToggleSwitch } from '../components/shared'
 const TABLE_COLUMNS = ['', 'Student', 'Assigned HTE Company', 'Completion Record', 'Post-OJT Verification', 'COC Status', 'Action']
 
 /** Batch issuance of Certificates of Completion for interns with verified deliverables. */
-export function CertificateGeneratorPage({ issuedCertificates, onIssueCertificates }: {
-  issuedCertificates: Set<string>
-  onIssueCertificates: (studentNames: string[]) => void
-}) {
-  const [showingIssued, setShowingIssued] = useState(false)
-  const [selectedNames, setSelectedNames] = useState<Set<string>>(new Set([CURRENT_STUDENT.name]))
-  const [previewStudent, setPreviewStudent] = useState<CertificateStudent | null>(null)
-
-  const visibleStudents = CERTIFICATE_ELIGIBLE_STUDENTS.filter(student =>
-    showingIssued ? issuedCertificates.has(student.name) : !issuedCertificates.has(student.name),
+export function CertificateGeneratorPage() {
+  /**
+   * Both lists come from the database. "Eligible" is a real query: a student
+   * appears here only if they have a company and have completed their required
+   * hours, which the API also re-checks when issuing.
+   */
+  const { data, loading, error, reload } = useApi(
+    () => api.eligibleStudents(),
+    [],
   )
-  const allVisibleSelected = visibleStudents.length > 0 && visibleStudents.every(student => selectedNames.has(student.name))
+  const [showingIssued, setShowingIssued] = useState(false)
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [previewStudent, setPreviewStudent] = useState<CertificateStudent | null>(null)
+  const [issuing, setIssuing] = useState(false)
+  const [issueMessage, setIssueMessage] = useState('')
 
-  const toggleStudentSelection = (name: string) => {
-    setSelectedNames(current => {
+  /**
+   * `/api/students/eligible` returns students who have completed their required
+   * hours at a company. The toggle splits them into "awaiting a certificate" and
+   * "already issued" using the server's own `certificateIssued` flag.
+   */
+  const allStudents = data?.students ?? []
+  const eligible: CertificateStudent[] = allStudents
+    .filter(student => (showingIssued ? student.certificateIssued : !student.certificateIssued))
+    .map(student => ({
+      name: student.name,
+      // The modal and the checkbox both key off `id`; studentId may be empty for
+      // accounts created without one, so the database id is the safe value.
+      id: student.id,
+      studentNumber: student.studentId,
+      company: student.company,
+      field: student.field,
+      completed: student.completed,
+    })) as CertificateStudent[]
+
+  const visibleStudents = eligible
+
+  const allVisibleSelected = visibleStudents.length > 0 && visibleStudents.every(student => selectedIds.has(student.id))
+
+  const toggleStudentSelection = (id: string) => {
+    setSelectedIds(current => {
       const next = new Set(current)
-      if (next.has(name)) next.delete(name)
-      else next.add(name)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
       return next
     })
   }
 
   const toggleAllVisible = (selectAll: boolean) => {
-    setSelectedNames(selectAll ? new Set(visibleStudents.map(student => student.name)) : new Set())
+    setSelectedIds(selectAll ? new Set(visibleStudents.map(student => student.id)) : new Set())
   }
 
-  const issueSelectedCertificates = () => {
-    const namesToIssue = visibleStudents
-      .filter(student => selectedNames.has(student.name))
-      .map(student => student.name)
-    if (!namesToIssue.length) return
-    onIssueCertificates(namesToIssue)
-    setPreviewStudent(visibleStudents.find(student => student.name === namesToIssue[0]) ?? null)
+  const issueSelectedCertificates = async () => {
+    const ids = [...selectedIds]
+    if (!ids.length || issuing) return
+    setIssuing(true)
+    setIssueMessage('')
+    try {
+      const result = await api.issueCertificates(ids)
+      const first = result.issued[0]
+      if (first) {
+        setPreviewStudent({
+          name: first.studentName, id: first.studentId,
+          company: first.company, field: first.field, completed: first.completed,
+        })
+      }
+      if (result.skipped.length) {
+        setIssueMessage(`${result.issued.length} issued, ${result.skipped.length} skipped: ${result.skipped[0].reason}`)
+      }
+      setSelectedIds(new Set())
+      await reload()
+    } catch (caught) {
+      setIssueMessage(caught instanceof ApiError ? caught.message : 'Could not issue certificates')
+    } finally {
+      setIssuing(false)
+    }
   }
 
   return <>
@@ -50,10 +94,10 @@ export function CertificateGeneratorPage({ issuedCertificates, onIssueCertificat
       action={
         <button
           className="btn btn-primary"
-          disabled={!visibleStudents.some(student => selectedNames.has(student.name)) || showingIssued}
-          onClick={issueSelectedCertificates}
+          disabled={selectedIds.size === 0 || showingIssued || issuing}
+          onClick={() => void issueSelectedCertificates()}
         >
-          <Icon name="file"/> Generate Selected COCs (PDF)
+          <Icon name="file"/> {issuing ? 'Issuing…' : 'Generate Selected COCs'}
         </button>
       }
     />
@@ -82,9 +126,9 @@ export function CertificateGeneratorPage({ issuedCertificates, onIssueCertificat
         </thead>
         <tbody>
           {visibleStudents.map(student => {
-            const hasIssuedCertificate = issuedCertificates.has(student.name)
+            const hasIssuedCertificate = showingIssued
             return <tr key={student.id}>
-              <td><input type="checkbox" aria-label={`Select ${student.name}`} checked={selectedNames.has(student.name)} onChange={() => toggleStudentSelection(student.name)}/></td>
+              <td><input type="checkbox" aria-label={`Select ${student.name}`} checked={selectedIds.has(student.id)} onChange={() => toggleStudentSelection(student.id)}/></td>
               <td><b>{student.name}</b><small>{student.id} · BS Psychology</small></td>
               <td><b>{student.company}</b><small>{student.field}</small></td>
               <td><b>400 / 400 hours</b><small>Completed {student.completed}</small></td>
@@ -116,11 +160,20 @@ export function CertificateGeneratorPage({ issuedCertificates, onIssueCertificat
       <Badge tone="emerald">Verified records only</Badge>
     </div>
 
+    {issueMessage && <div className="validation" role="status">{issueMessage}</div>}
+
+    {error && <div className="success-banner" role="alert">
+      <Icon name="x"/>
+      <div><b>Could not load eligible interns</b><span>{error}</span></div>
+      <button className="text-btn" onClick={() => void reload()}>Try again</button>
+    </div>}
+    {loading && <div className="empty-state" role="status">Loading eligible interns…</div>}
+
     {previewStudent && <CertificateModal
       student={previewStudent}
-      issued={issuedCertificates.has(previewStudent.name)}
+      issued={true}
       onClose={() => setPreviewStudent(null)}
-      onIssue={() => { onIssueCertificates([previewStudent.name]); setPreviewStudent(null) }}
+      onIssue={() => setPreviewStudent(null)}
     />}
   </>
 }

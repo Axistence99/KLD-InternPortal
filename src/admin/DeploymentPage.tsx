@@ -1,12 +1,27 @@
-import { INTERNS } from '../data/mockData'
+import { api } from '../lib/api'
+import { useApi } from '../hooks/useApi'
 import { areAllRequirementsVerified, completionPercent, deploymentStatus } from '../lib/documentDisplay'
 import { Badge, Icon } from '../components/primitives'
 import { PageHeading } from '../components/shared'
 
 const TABLE_COLUMNS = ['Student', 'Assigned Company', 'Field of Work', 'Pre-Deployment', 'Practicum Hours', 'Status']
 
-/** Read-only tracker of placement, requirement and hour progress. */
+/** Read-only tracker of placement, requirement and hour progress, read from the API. */
 export function DeploymentPage() {
+  const { data, loading, error, reload } = useApi(() => api.students(), [])
+  const interns = data?.students ?? []
+
+  if (error) {
+    return <>
+      <PageHeading title="Intern deployment tracker" sub="Monitor assigned placements, compliance, and practicum hour progress for all interns."/>
+      <div className="success-banner" role="alert">
+        <Icon name="x"/>
+        <div><b>Could not load the tracker</b><span>{error}</span></div>
+        <button className="text-btn" onClick={() => void reload()}>Try again</button>
+      </div>
+    </>
+  }
+
   return <>
     <PageHeading title="Intern deployment tracker" sub="Monitor assigned placements, compliance, and practicum hour progress for all interns."/>
 
@@ -20,10 +35,10 @@ export function DeploymentPage() {
       <table>
         <thead><tr>{TABLE_COLUMNS.map(column => <th key={column}>{column}</th>)}</tr></thead>
         <tbody>
-          {INTERNS.map(intern => {
+          {interns.map(intern => {
             const requirementsVerified = areAllRequirementsVerified(intern.verifiedRequirements, intern.requiredRequirements)
             const status = deploymentStatus(intern.completedHours, intern.requiredHours)
-            return <tr key={intern.email}>
+            return <tr key={intern.id}>
               <td><b>{intern.name}</b><small>{intern.email}</small></td>
               <td>{intern.company}</td>
               <td><Badge tone="slate">{intern.field}</Badge></td>

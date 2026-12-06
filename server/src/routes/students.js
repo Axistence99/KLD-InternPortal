@@ -1,0 +1,82 @@
+import { Router } from 'express'
+import { requireCoordinator } from '../auth.js'
+import { Certificate, Requirement, User } from '../models.js'
+
+export const studentsRouter = Router()
+
+/**
+ * Students who have finished their required hours at a company, which is the
+ * eligibility rule for a Certificate of Completion. `certificateIssued` is
+ * computed here so the certificate screen does not have to cross-reference two
+ * lists on the client.
+ */
+studentsRouter.get('/eligible', requireCoordinator, async (_req, res, next) => {
+  try {
+    const students = await User.find({
+      role: 'student',
+      company: { $ne: null },
+      $expr: { $gte: ['$completedHours', '$requiredHours'] },
+    })
+      .populate('company', 'name')
+      .sort({ name: 1 })
+      .lean()
+
+    const certificates = await Certificate.find({
+      student: { $in: students.map(student => student._id) },
+    }).select('student').lean()
+    const issuedFor = new Set(certificates.map(certificate => String(certificate.student)))
+
+    res.json({
+      students: students.map(student => ({
+        id: String(student._id),
+        name: student.name,
+        studentId: student.studentId ?? '',
+        company: student.company?.name ?? '',
+        field: student.field ?? '',
+        completed: student.completedOn ?? '',
+        completedHours: student.completedHours,
+        requiredHours: student.requiredHours,
+        certificateIssued: issuedFor.has(String(student._id)),
+      })),
+    })
+  } catch (error) {
+    next(error)
+  }
+})
+
+/** Everyone on the deployment tracker, with requirement progress counted. */
+studentsRouter.get('/', requireCoordinator, async (_req, res, next) => {
+  try {
+    const students = await User.find({ role: 'student' })
+      .populate('company', 'name')
+      .sort({ name: 1 })
+      .lean()
+
+    const counts = await Requirement.aggregate([
+      { $match: { phase: 'pre' } },
+      { $group: { _id: { student: '$student', status: '$status' }, count: { $sum: 1 } } },
+    ])
+
+    res.json({
+      students: students.map(student => {
+        const rows = counts.filter(entry => String(entry._id.student) === String(student._id))
+        const verified = rows.find(entry => entry._id.status === 'Verified')?.count ?? 0
+        const total = rows.reduce((sum, entry) => sum + entry.count, 0)
+        return {
+          id: String(student._id),
+          name: student.name,
+          email: student.email,
+          studentId: student.studentId ?? '',
+          company: student.company?.name ?? '',
+          field: student.field ?? '',
+          verifiedRequirements: verified,
+          requiredRequirements: total,
+          completedHours: student.completedHours,
+          requiredHours: student.requiredHours,
+        }
+      }),
+    })
+  } catch (error) {
+    next(error)
+  }
+})

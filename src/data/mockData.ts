@@ -21,7 +21,9 @@ export const STUDENT_NAV: NavItem[] = [
 export const ADMIN_NAV: NavItem[] = [
   { label: 'Overview', icon: 'grid' },
   { label: 'Companies & Slots', icon: 'building' },
-  { label: 'Verification Queue', icon: 'check', count: 48 },
+  // No hard-coded `count`: the coordinator portal passes the real pending total
+  // from /api/stats, so the badge can no longer show a number nothing backs.
+  { label: 'Verification Queue', icon: 'check' },
   { label: 'Deployment Tracker', icon: 'users' },
   { label: 'Batch Generator', icon: 'file' },
   { label: 'Certificates', icon: 'shield' },

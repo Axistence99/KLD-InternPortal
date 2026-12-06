@@ -517,36 +517,82 @@ script is the natural next step if these checks should gate CI.
 
 ## API endpoints
 
-**None.** The application makes no HTTP requests of its own:
+The app is a MERN stack: the React front end in `src/` talks to an Express API in
+`server/`, which stores everything in MongoDB. Every screen reads from the API, so
+what you see survives a page reload.
 
-- No `fetch`, `XMLHttpRequest`, `axios` or WebSocket usage anywhere in `src/`
-- No API base URL, no auth headers, no server-side code
-- **No third-party requests at all.** Fonts are self-hosted (`src/fonts.css` +
-  `public/fonts/*.woff2`), so a page load contacts nothing outside its own origin. The only
-  extra request in dev is Vite's own HMR client.
+Base URL comes from `VITE_API_URL` at build time. The session lives in an httpOnly
+cookie named `kld_session`, so every request is sent with `credentials: 'include'`
+and there is no token in JavaScript that an XSS bug could steal.
 
-All data lives in `src/data/mockData.ts` and is mutated in React state.
+| Method | Endpoint | Who | Purpose |
+| --- | --- | --- | --- |
+| `GET` | `/api/health` | anyone | Liveness plus database state |
+| `POST` | `/api/auth/register` | anyone | Create a **student** account (never a coordinator) |
+| `POST` | `/api/auth/login` | anyone | Check the bcrypt hash, set the session cookie |
+| `POST` | `/api/auth/logout` | anyone | Clear the cookie |
+| `GET` | `/api/auth/me` | signed in | Restore a session on load |
+| `GET` | `/api/companies` | signed in | List HTEs; `?q=`, `?field=`, `?status=` |
+| `POST` | `/api/companies` | coordinator | Add an HTE |
+| `PATCH` | `/api/companies/:id` | coordinator | Edit an HTE (quota, contacts) |
+| `POST` | `/api/companies/:id/reserve` | student | Claim a slot (atomic, cannot oversell) |
+| `GET` | `/api/companies/:id/students` | coordinator | Roster for one HTE |
+| `GET` | `/api/requirements` | signed in | Own checklist; `?phase=pre\|post` |
+| `POST` | `/api/requirements/:id/upload` | student (own) | Submit a file for review |
+| `GET` | `/api/requirements/queue` | coordinator | Everything awaiting a verdict |
+| `POST` | `/api/requirements/:id/review` | coordinator | Approve or reject |
+| `GET` | `/api/certificates/me` | student | Own certificate, if issued |
+| `GET` | `/api/certificates` | coordinator | All issued certificates |
+| `POST` | `/api/certificates` | coordinator | Issue to students who finished their hours |
+| `GET` | `/api/students/eligible` | coordinator | COC-eligible students |
+| `GET` | `/api/students` | coordinator | Deployment tracker rows |
+| `GET` | `/api/stats` | coordinator | The four dashboard cards |
+| `GET` | `/api/activity` | coordinator | Audit trail, paginated |
+
+Security properties worth stating plainly, because each one used to be a Critical
+finding in the audit:
+
+- **Authentication** — bcrypt at cost 12; the hash is excluded from queries by
+  default and never appears in a response.
+- **Authorization** — `requireCoordinator` guards every coordinator route. A
+  student calling `/api/stats` gets `403`, verified by test.
+- **Validation** — every write path parses with Zod before it reaches Mongoose;
+  a rejection without remarks is refused.
+- **Rate limiting** — 10 login attempts per 15 minutes, 20 registrations per hour.
+- **Concurrency** — reserving the last slot uses a conditional `updateOne`, so
+  five simultaneous requests for one slot yield exactly one success.
+- **Client CSP** — `vite.config.ts` adds the API origin to `connect-src`. Without
+  that line the browser silently blocks every request and the app looks broken.
+
+### Running the API
+
+```bash
+cd server
+cp .env.example .env      # then set MONGODB_URI and JWT_SECRET
+npm install
+npm run seed              # creates demo accounts and sample data
+npm run dev               # http://localhost:4000
+```
+
+`npm test` runs 23 tests against an in-memory MongoDB, so it needs no database.
 
 ---
 
 ## Database structure
 
-**None.** There is no database, no ORM, no schema and no persistence layer. No `localStorage`, `sessionStorage`, `IndexedDB` or cookies are used, so **all state is lost on page reload**.
+MongoDB, via Mongoose. Five collections, all defined in `server/src/models.js`:
 
-The closest thing to a data model is the in-memory TypeScript shape of a requirement record:
+| Collection | Holds | Notable rules |
+| --- | --- | --- |
+| `companies` | Accredited HTEs and their capacity | `available` and `status` are **derived** in a pre-validate hook from `quota` and `occupied`; `occupied > quota` is rejected with a 400 |
+| `users` | Students and coordinators | Unique `email`; `passwordHash` is `select: false`; `role` is an enum so a coordinator is a real identity |
+| `requirements` | One row per document per student | Unique on `(student, phase, name)`; `Verified`/`Pending Review`/`Rejected`/`Not Submitted` |
+| `certificates` | Issued COCs | Unique per student, so a double-click cannot issue twice |
+| `activities` | Audit trail | Appended by the API on every write |
 
-```ts
-type DocRecord = {
-  name: string      // e.g. 'Medical Clearance / Health Certificate'
-  file: string      // e.g. 'medical-clearance.pdf'; '' means not submitted
-  status: string    // 'Verified' | 'Pending Review' | 'Rejected' | 'Not Submitted'
-  remarks?: string  // coordinator's rejection remarks
-}
-```
-
-plus `Company`, `CertificateStudent`, and plain tuple arrays for tables (`companyRows`, `reviewRows`, `interns`).
-
-One piece of logic worth knowing before extending it: the coordinator's review queue and the student's requirement list use **different labels** for the same document. `applyReview` in `App.tsx` bridges them with an alias map:
+One piece of logic that must be preserved when extending this: the coordinator's
+queue and the student's checklist use **different labels** for the same document.
+That mapping lives in `server/src/routes/requirements.js`:
 
 | Coordinator queue label | Student record name |
 |---|---|
@@ -556,7 +602,15 @@ One piece of logic worth knowing before extending it: the coordinator's review q
 | Signed KLD MOA | Signed KLD Memorandum of Agreement (MOA) |
 | Parent Consent Form | Parent's / Guardian's Consent Form (Signed) |
 
-Documents not in the map fall through unchanged. Any real backend must preserve or replace this mapping deliberately.
+### What is still not real
+
+- **File storage.** An upload records the *filename* and moves the row to
+  `Pending Review`; no bytes are stored and nothing is served back.
+- **Retention.** The audit trail is a real log, but nothing enforces a retention
+  period or immutability. The UI says "Live records" rather than claiming
+  compliance certification.
+- **Email.** No notifications are sent, so "Reject & Notify Student" notifies
+  nobody outside the app.
 
 ---
 

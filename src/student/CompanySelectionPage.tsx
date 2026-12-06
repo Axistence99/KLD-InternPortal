@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { INITIAL_COMPANIES } from '../data/mockData'
+import { api, ApiError, type ApiCompany } from '../lib/api'
+import { useApi } from '../hooks/useApi'
 import { initialsOf } from '../lib/documentDisplay'
 import { useDialog } from '../hooks/useDialog'
-import type { Company } from '../types'
 import { Badge, Icon } from '../components/primitives'
 import { EmptyState } from '../components/feedback'
 import { PageHeading, ToggleSwitch } from '../components/shared'
@@ -10,34 +10,55 @@ import { PageHeading, ToggleSwitch } from '../components/shared'
 const FIELD_OF_WORK_OPTIONS = ['All fields of work', 'Clinical Support', 'Human Resources', 'Guidance & Counseling', 'Industrial Psychology']
 
 /** Browse accredited HTEs and reserve one available slot. */
-export function CompanySelectionPage() {
-  const [companies, setCompanies] = useState(INITIAL_COMPANIES)
-  const [companyToReserve, setCompanyToReserve] = useState<Company | null>(null)
+export function CompanySelectionPage({ onReload }: { onReload?: () => void | Promise<void> }) {
+  const [companyToReserve, setCompanyToReserve] = useState<ApiCompany | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [availableOnly, setAvailableOnly] = useState(false)
   const [fieldFilter, setFieldFilter] = useState(FIELD_OF_WORK_OPTIONS[0])
   const [reservedCompany, setReservedCompany] = useState<string | null>(null)
+  const [reserving, setReserving] = useState(false)
+  const [reserveError, setReserveError] = useState('')
 
-  const closeReservationDialog = () => setCompanyToReserve(null)
+  /**
+   * The list comes from the database. Search and the availability toggle are
+   * filtered here rather than with a round trip per keystroke, because the full
+   * list is small and a request per character would be wasteful.
+   */
+  const { data, loading, error, reload } = useApi(() => api.companies(), [])
+  const companies = data?.companies ?? []
+
+  const closeReservationDialog = () => { setCompanyToReserve(null); setReserveError('') }
   const reservationDialogRef = useDialog(closeReservationDialog)
 
   const visibleCompanies = companies.filter(company => {
     const matchesSearch = company.name.toLowerCase().includes(searchQuery.toLowerCase())
-    const matchesAvailability = !availableOnly || company.remaining > 0
+    const matchesAvailability = !availableOnly || company.available > 0
     const matchesField = fieldFilter === FIELD_OF_WORK_OPTIONS[0] || company.field === fieldFilter
     return matchesSearch && matchesAvailability && matchesField
   })
 
-  const reserveSelectedSlot = () => {
-    if (!companyToReserve) return
-    setCompanies(current => current.map(company =>
-      company.name === companyToReserve.name
-        ? { ...company, remaining: Math.max(0, company.remaining - 1) }
-        : company,
-    ))
-    // Reserving used to close the dialog with no acknowledgement at all.
-    setReservedCompany(companyToReserve.name)
-    setCompanyToReserve(null)
+  /**
+   * The server is the only thing that decides whether a slot was taken. The
+   * previous version decremented a number in React state, so two students
+   * reserving the last slot both saw success. Here the list is re-read after
+   * the server confirms, and a 409 is shown as an error instead of a success.
+   */
+  const reserveSelectedSlot = async () => {
+    if (!companyToReserve || reserving) return
+    setReserving(true)
+    setReserveError('')
+    try {
+      await api.reserveSlot(companyToReserve.id)
+      // Reserving used to close the dialog with no acknowledgement at all.
+      setReservedCompany(companyToReserve.name)
+      setCompanyToReserve(null)
+      await reload()
+      await onReload?.()
+    } catch (caught) {
+      setReserveError(caught instanceof ApiError ? caught.message : 'Could not reserve this slot')
+    } finally {
+      setReserving(false)
+    }
   }
 
   return <>
@@ -67,30 +88,38 @@ export function CompanySelectionPage() {
       <button className="text-btn" onClick={() => setReservedCompany(null)}>Dismiss</button>
     </div>}
 
-    <div className="result-line">
+    {/* Three honest states instead of an empty grid that looks like "no companies". */}
+    {loading && <div className="empty-state" role="status">Loading accredited companies…</div>}
+    {error && <div className="success-banner" role="alert">
+      <Icon name="x"/>
+      <div><b>Could not load companies</b><span>{error}</span></div>
+      <button className="text-btn" onClick={() => void reload()}>Try again</button>
+    </div>}
+
+    {!loading && !error && <div className="result-line">
       <b>{visibleCompanies.length} of {companies.length} accredited companies</b>
       <span>{visibleCompanies.length === companies.length
-        ? 'Slot availability updates instantly'
+        ? 'Slot availability comes from the database'
         : <button className="text-btn" onClick={() => { setSearchQuery(''); setAvailableOnly(false); setFieldFilter(FIELD_OF_WORK_OPTIONS[0]) }}>Clear filters</button>}</span>
-    </div>
+    </div>}
 
     <h2 className="sr-only">Accredited Host Training Establishments</h2>
     <div className="company-grid">
       {visibleCompanies.map(company => {
-        const isFull = company.remaining === 0
-        const occupiedSlots = company.total - company.remaining
+        const isFull = company.available === 0
+        const occupiedSlots = company.quota - company.available
         return <article className={`company-card ${isFull ? 'full' : ''}`} key={company.name}>
           <div className="company-top">
             <div className="company-logo">{initialsOf(company.name)}</div>
             <Badge tone={isFull ? 'rose' : 'green'}>{isFull ? 'Full' : 'Accepting'}</Badge>
           </div>
-          <h3>{company.name}</h3><p>{company.location}</p><Badge tone="slate">{company.field}</Badge>
+          <h3>{company.name}</h3><p>{company.address}</p><Badge tone="slate">{company.field}</Badge>
           <div className="slot-info">
             <div>
-              <b>{isFull ? `0 / ${company.total} slots — Full` : `${company.remaining} / ${company.total} slots remaining`}</b>
+              <b>{isFull ? `0 / ${company.quota} slots — Full` : `${company.available} / ${company.quota} slots remaining`}</b>
               <span>{occupiedSlots} occupied</span>
             </div>
-            <div className="slot-track"><i className={isFull ? 'danger' : ''} style={{ width: `${(occupiedSlots / company.total) * 100}%` }}/></div>
+            <div className="slot-track"><i className={isFull ? 'danger' : ''} style={{ width: `${(occupiedSlots / company.quota) * 100}%` }}/></div>
           </div>
           <button
             className={isFull ? 'btn btn-disabled' : 'btn btn-outline btn-full'}
@@ -120,11 +149,15 @@ export function CompanySelectionPage() {
         <p>You are selecting <b>{companyToReserve.name}</b> for your 400-hour practicum.</p>
         <div className="modal-summary">
           <span>Field of work <b>{companyToReserve.field}</b></span>
-          <span>Available after booking <b>{companyToReserve.remaining - 1} slots</b></span>
+          <span>Available after booking <b>{Math.max(0, companyToReserve.available - 1)} slots</b></span>
         </div>
+        {/* A 409 from the server (someone took the last slot) lands here. */}
+        {reserveError && <div className="validation error" role="alert">{reserveError}</div>}
         <div className="modal-actions">
           <button className="btn btn-outline" onClick={closeReservationDialog}>Cancel</button>
-          <button className="btn btn-primary" onClick={reserveSelectedSlot}>Confirm &amp; reserve slot</button>
+          <button className="btn btn-primary" disabled={reserving} onClick={() => void reserveSelectedSlot()}>
+            {reserving ? 'Reserving…' : 'Confirm & reserve slot'}
+          </button>
         </div>
       </div>
     </div>}
