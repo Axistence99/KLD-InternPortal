@@ -15,7 +15,12 @@
  * machine) produced a page that rendered but could never sign anyone in. Leaving
  * this empty makes the app state that plainly instead of failing mysteriously.
  */
-const BASE_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? ''
+const BASE_URL =
+  (import.meta.env.VITE_API_URL as string | undefined) ??
+  // In development the API is always on this machine, so defaulting to it means
+  // `npm run dev` works with no environment variable at all. A production build
+  // gets no default: that is the static Pages artefact, which has no server.
+  (import.meta.env.DEV ? 'http://localhost:4000' : '')
 
 /** True when this build has no API to talk to, e.g. the static Pages site. */
 export const API_CONFIGURED = BASE_URL.length > 0
