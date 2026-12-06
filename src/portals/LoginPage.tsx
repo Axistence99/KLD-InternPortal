@@ -57,7 +57,7 @@ export function Login({
           <img className="brand-seal" src={`${import.meta.env.BASE_URL}kld-seal.png`} alt="Kolehiyo ng Lungsod ng Dasmariñas seal" width={72} height={72} decoding="async"/>
         </div>
 
-        <h1 className="login-title">Practicum Desk</h1>
+        <h1 className="login-title">KLD Intern Portal</h1>
         <p className="login-subtitle">Kolehiyo ng Lungsod ng Dasmariñas</p>
 
         <label htmlFor="login-email">Institutional email</label>

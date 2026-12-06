@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Express + MongoDB API for KLD Practicum Desk",
+  "description": "Express + MongoDB API for the KLD Intern Portal",
   "main": "src/index.js",
   "engines": {
     "node": ">=20"

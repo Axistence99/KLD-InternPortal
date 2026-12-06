@@ -1,4 +1,4 @@
-# KLD Practicum Desk (KLD-OJT)
+# KLD Intern Portal (KLD-OJT)
 
 A web portal for the BS Psychology practicum at Kolehiyo ng Lungsod ng Dasmariñas (KLD). It gives students one place to pick a host company, prepare their Letter of Intent, and track requirement submissions, and gives the OJT coordinator a desk for verifying documents, monitoring 400-hour deployment progress, and issuing endorsements and Certificates of Completion.
 
