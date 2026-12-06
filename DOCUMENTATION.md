@@ -2,13 +2,26 @@
 
 A single-page web application ("Practicum Desk") for managing the BS Psychology On-the-Job Training (OJT) practicum at Kolehiyo ng Lungsod ng Dasmariñas (KLD). It presents three role-based surfaces — an institutional login screen, a student portal, and a coordinator portal — covering placement selection, requirement uploads, document generation and certificate issuance.
 
-> **Current status: front-end prototype with mock data.** There is no backend, no API, no database and no authentication. All records live in React state in the browser and reset on reload. See [Known limitations](#known-limitations) before treating any output as an official record.
+> **Current status: MERN application.** React front end, Express API, MongoDB
+> database. Sign-in checks a bcrypt hash and issues an httpOnly session cookie;
+> students can only reach student routes and coordinators only coordinator routes;
+> all records persist and survive a reload. It is **not** an official
+> institutional system: see [Known limitations](#known-limitations), which still
+> lists what is missing (real file storage, email, retention policy).
 
-This document describes the implementation as it exists in the repository at commit `d5ddde2` plus the security-hardening change (branch `chua`). Every command, file, environment variable and limitation below was verified against the code.
+This document describes the implementation as it exists in the repository and was
+verified against the code. Where a claim could be checked by running something,
+the command is given so you can check it again.
 
 > **Security posture, environment variables and vulnerability reporting are covered in [SECURITY.md](./SECURITY.md).**
 
 ---
+
+> **Running this project.** It is now a MERN app: the React front end needs the
+> Express API and a MongoDB database behind it. See **`MERN_SETUP.md`** for the
+> step-by-step guide (creating a free Atlas cluster, seeding, running both halves).
+> Starting only the front end will show "Cannot reach the server" on sign-in —
+> that is expected, not a bug.
 
 ## Table of contents
 
@@ -816,28 +829,46 @@ animations is `0.00004`, because every animation uses only `opacity` and
 These are real and current. They are documented rather than hidden.
 
 ### Functionality
-1. **No backend, authentication or persistence.** The role switcher grants the coordinator view to anyone; any `@kld.edu.ph` string with any password "signs in"; all data resets on reload.
-2. **16 of 62 buttons have no handler**, so their affordances are ahead of the implementation:
-   - Login: "Forgot password?", and "Sign in securely" (outside a `<form>`, so it has no submit behaviour; it only toggles `disabled`)
-   - Password reveal ("Show password") — labelled but inert
-   - Document templates: "Download PDF" ×2
-   - LOI builder: "Compile & Download LOI PDF"
-   - Requirement rows: "View uploaded file" (file link), the "Choose file or drop here" dropzone, and per-row "Upload"
-   - Requirement rows: the eye/"View" icon button
-   - Batch generator: "Generate … PDF" (endorsement and certificate modes)
-   - Batch generator: the preview-panel download icon
-   - Audit logs: "View before / after" and "Export audit report"
-   - The only working "download" is the Certificate of Completion, which calls `window.print()` (Save as PDF via the browser).
-3. **Coordinator queue rows do not update** after approve/reject — the student record changes, but `reviewRows` is a static constant, so the row still reads `PENDING`. Hardcoded counts (`48 pending reviews`, the nav badge `48`) never change either.
-4. **Post-OJT deliverables cannot be reviewed** through the queue; `applyReview` only writes to `preDocs`.
-5. **Companies & slots, deployment tracker and audit logs are read-only** — their filters and search boxes do not filter anything (no state is wired), and "Add company" / "Add partner HTE" only open a dialog.
-6. **Dates and copy are stale mock content**: documents dated May 2025, certificate issue date hardcoded to `May 24, 2025`, footer "ACADEMIC YEAR 2025–2026". Nothing is computed from the current date.
-7. **Compliance language outruns the code.** "Immutable audit trail", "RA 10173", "ISO 15489-1" and "COC_ISSUED entry" describe behaviour that does not exist — the audit log is a static array.
-8. **Print output is limited to the certificate.** There are two duplicate `@media print` blocks; only `.certificate-sheet` is made visible when printing. A printed certificate is not a controlled document — there is no signing, versioning or server-side record.
+
+1. **No file storage.** An upload records the filename and moves the row to
+   `Pending Review`; the bytes are not stored and cannot be viewed. "View
+   uploaded file" therefore still explains that nothing can be shown.
+2. **No email.** Rejecting a document writes the remark and the audit row, but no
+   message is sent. "Reject & notify" notifies nobody outside the app.
+3. **Buttons with no handler**, and their current behaviour:
+   - "Forgot password?" — shows a message saying it is not wired up.
+   - Document templates: "Download PDF" ×2, and the LOI "Compile & Download".
+   - Batch generator: "Generate … PDF" — opens a notice explaining it is not
+     connected. The preview panel is real; the PDF export is not.
+   - Audit logs: "Export audit report" — disabled, with a tooltip.
+   - Post-OJT deliverables **can** now be reviewed: the queue selects every row
+     with status `Pending Review` regardless of phase, which is a fix on the
+     earlier behaviour where only pre-deployment rows were reachable.
+4. **Search boxes on some screens filter client-side only.** Companies, the
+   verification queue and the deployment tracker filter the loaded rows in the
+   browser; `/api/companies` accepts `?q=` but the UI does not call it per
+   keystroke. Correct, just not server-side.
+5. **Dates.** Seed data uses May 2025 dates and a fixed certificate completion
+   date, so a demo taken today shows old dates. Nothing is fabricated as "today",
+   but nothing tracks the clock either.
+6. **Retention and immutability are not enforced.** The audit trail is a real log
+   written by the API, but there is no retention period, no append-only
+   guarantee and no key management. The UI says "Live records" rather than
+   repeating RA 10173 / ISO 15489-1 certification claims.
+7. **Print output is limited to the certificate** and is not a controlled
+   document: no signing and no server-side archived copy.
+8. **The mark for "demo access"** signs in with the seeded accounts. Real
+   credentials work too; the demo buttons exist so the app can be shown without
+   handing out an account.
 
 ### Technical
-9. **No tests, no linter, and no CI gate** beyond install + build.
-10. **No routing.** The URL never changes and there is no deep-linking or back-button support; refresh always returns to the login screen.
+9. **The front end has no tests.** The API has 23 (`cd server && npm test`,
+   in-memory MongoDB, no database needed). There is no linter and no CI gate
+   beyond install + build.
+10. **No routing.** The URL never changes and there is no deep-linking or
+    back-button support. A refresh now keeps you signed in (the session cookie
+    is restored through `/api/auth/me`), but it always returns you to the first
+    screen of the portal.
 11. **Third-party CSS — resolved.** Fonts are self-hosted (`src/fonts.css` + `public/fonts/`), so there is no render-blocking request to Google. The app now issues zero third-party requests.
 12. **CSS duplication.** Two `@media print` blocks (lines ~56 and ~120), two `max-width:700px` blocks (54, 55) and two `max-width:800px` blocks (52, 118); the later one silently wins.
 13. **Dead font declaration — resolved.** `:root` now names `'Manrope'`, the font that is actually loaded.
