@@ -111,6 +111,8 @@ export type ApiRequirement = {
   name: string
   phase: 'pre' | 'post'
   file: string
+  /** True when the stored bytes exist and can be downloaded. */
+  hasFile: boolean
   status: 'Verified' | 'Pending Review' | 'Rejected' | 'Not Submitted'
   remarks: string | null
   submittedAt: string | null
@@ -227,11 +229,33 @@ export const api = {
       `/api/requirements${phase ? `?phase=${phase}` : ''}`,
     ),
 
-  uploadRequirement: (id: string, file: string) =>
+  uploadRequirement: (id: string, file: string, contentBase64?: string) =>
     request<{ requirement: ApiRequirement }>(`/api/requirements/${id}/upload`, {
       method: 'POST',
-      body: JSON.stringify({ file }),
+      body: JSON.stringify(contentBase64 ? { file, contentBase64 } : { file }),
     }),
+
+  /**
+   * Downloads the stored bytes as a Blob.
+   *
+   * Read through fetch rather than a plain `<a href>` because the session is an
+   * httpOnly cookie: a bare navigation would work, but it would leave the page
+   * and surface a JSON error as a download if anything went wrong. This surfaces
+   * the server's message as a normal thrown error instead.
+   */
+  requirementFile: async (id: string): Promise<Blob> => {
+    const response = await fetch(`${BASE_URL}/api/requirements/${id}/file`, {
+      credentials: 'include',
+    })
+    if (!response.ok) {
+      const message = await response
+        .json()
+        .then((body: { error?: string }) => body.error)
+        .catch(() => undefined)
+      throw new ApiError(response.status, message ?? 'Could not download that document.')
+    }
+    return response.blob()
+  },
 
   queue: () => request<{ queue: ApiQueueRow[] }>('/api/requirements/queue'),
 

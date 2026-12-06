@@ -26,12 +26,16 @@ export type Company = {
 
 /** One row of a student's requirement checklist. */
 export type DocumentRecord = {
+  /** Database id, present once the checklist row exists server-side. */
+  id?: string
   name: string
   /** Uploaded filename; an empty string means nothing has been submitted yet. */
   file: string
   status: DocumentStatus
   /** Coordinator's explanation, present only while the document is Rejected. */
   remarks?: string
+  /** True when the stored bytes exist and can be downloaded again. */
+  hasFile?: boolean
 }
 
 export type CertificateStudent = {
@@ -44,6 +48,8 @@ export type CertificateStudent = {
 
 /** A submission waiting in the coordinator's verification queue. */
 export type ReviewQueueRow = {
+  /** Requirement id, so the review dialog can fetch the stored document. */
+  id: string
   studentName: string
   studentId: string
   document: string

@@ -79,11 +79,11 @@ export const COMPANIES_TABLE: CompanyTableRow[] = [
 ]
 
 export const REVIEW_QUEUE: ReviewQueueRow[] = [
-  { studentName: 'Maria Clara Santos', studentId: '2024-00142', document: 'Signed Letter of Intent', submittedAt: 'May 24, 2025 · 9:42 AM', status: 'Pending' },
-  { studentName: 'John Paulo Reyes', studentId: '2024-00218', document: 'Medical Clearance', submittedAt: 'May 24, 2025 · 9:18 AM', status: 'Pending' },
-  { studentName: 'Alyssa Mae Bautista', studentId: '2024-00089', document: 'Student Insurance Policy', submittedAt: 'May 24, 2025 · 8:51 AM', status: 'Pending' },
-  { studentName: 'Jerome D. Mendoza', studentId: '2024-00310', document: 'Signed KLD MOA', submittedAt: 'May 23, 2025 · 4:36 PM', status: 'Verified' },
-  { studentName: 'Christine Joy Lim', studentId: '2024-00176', document: 'Parent Consent Form', submittedAt: 'May 23, 2025 · 3:20 PM', status: 'Rejected' },
+  { id: 'sample-1',  studentName: 'Maria Clara Santos', studentId: '2024-00142', document: 'Signed Letter of Intent', submittedAt: 'May 24, 2025 · 9:42 AM', status: 'Pending' },
+  { id: 'sample-2',  studentName: 'John Paulo Reyes', studentId: '2024-00218', document: 'Medical Clearance', submittedAt: 'May 24, 2025 · 9:18 AM', status: 'Pending' },
+  { id: 'sample-3',  studentName: 'Alyssa Mae Bautista', studentId: '2024-00089', document: 'Student Insurance Policy', submittedAt: 'May 24, 2025 · 8:51 AM', status: 'Pending' },
+  { id: 'sample-4',  studentName: 'Jerome D. Mendoza', studentId: '2024-00310', document: 'Signed KLD MOA', submittedAt: 'May 23, 2025 · 4:36 PM', status: 'Verified' },
+  { id: 'sample-5',  studentName: 'Christine Joy Lim', studentId: '2024-00176', document: 'Parent Consent Form', submittedAt: 'May 23, 2025 · 3:20 PM', status: 'Rejected' },
 ]
 
 export const INTERNS: InternRow[] = [

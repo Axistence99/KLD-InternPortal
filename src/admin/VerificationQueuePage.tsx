@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { QUICK_REJECTION_REMARKS } from '../data/mockData'
 import { api, ApiError, type ApiQueueRow } from '../lib/api'
 import { useApi } from '../hooks/useApi'
@@ -35,6 +35,16 @@ export function VerificationQueuePage() {
     id: row.id,
   })) as ReviewQueueRow[]
   const [rowUnderReview, setRowUnderReview] = useState<ReviewQueueRow | null>(null)
+  /**
+   * Object URL of the document being reviewed, or null while none is loaded.
+   * PDFs and images both open in an <iframe>, which is why a blob URL is enough
+   * and no viewer library is needed.
+   */
+  const [documentUrl, setDocumentUrl] = useState<string | null>(null)
+  /** Mirrors `documentUrl` for the close handler, which is declared above it. */
+  const documentUrlRef = useRef<string | null>(null)
+  const [documentMime, setDocumentMime] = useState('')
+  const [documentError, setDocumentError] = useState('')
   const [remarks, setRemarks] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('All')
@@ -51,7 +61,17 @@ export function VerificationQueuePage() {
     return matchesSearch && matchesStatus
   })
 
+  /**
+   * Single close path, used by the backdrop, the X, Escape and the useDialog trap,
+   * so the viewer's blob URL cannot be left dangling by whichever one the user
+   * happens to trigger.
+   */
   const closeReviewDialog = () => {
+    if (documentUrlRef.current) URL.revokeObjectURL(documentUrlRef.current)
+    documentUrlRef.current = null
+    setDocumentUrl(null)
+    setDocumentError('')
+    setDocumentMime('')
     setRowUnderReview(null)
     setRemarks('')
   }
@@ -88,6 +108,35 @@ export function VerificationQueuePage() {
     const trimmedRemarks = remarks.trim()
     if (!trimmedRemarks) return
     void applyVerdict('Rejected', trimmedRemarks)
+  }
+
+  /**
+   * The review dialog used to show a mock paper sheet: a coordinator was asked to
+   * approve a document without being able to read it. It now fetches the stored
+   * bytes so the real scan is on screen next to the verdict buttons.
+   *
+   * The blob URL is revoked whenever the dialog closes or another row is opened,
+   * otherwise every review would leak one until the page is unloaded.
+   */
+  const loadDocumentForReview = async (row: ReviewQueueRow) => {
+    if (documentUrlRef.current) URL.revokeObjectURL(documentUrlRef.current)
+    documentUrlRef.current = null
+    setDocumentUrl(null)
+    setDocumentError('')
+    setDocumentMime('')
+    try {
+      const blob = await api.requirementFile(row.id)
+      setDocumentMime(blob.type)
+      const url = URL.createObjectURL(blob)
+      documentUrlRef.current = url
+      setDocumentUrl(url)
+    } catch (error) {
+      setDocumentError(
+        error instanceof ApiError
+          ? error.message
+          : 'Could not load the submitted document.',
+      )
+    }
   }
 
   return <>
@@ -127,7 +176,7 @@ export function VerificationQueuePage() {
               <td>
                 <button
                   className="btn btn-small btn-outline"
-                  onClick={() => { setRowUnderReview(row); setRemarks('') }}
+                  onClick={() => { setRowUnderReview(row); setRemarks(''); void loadDocumentForReview(row) }}
                   aria-label={`Review ${row.document} for ${row.studentName}`}
                 >
                   <Icon name="eye"/> Review document
@@ -158,8 +207,18 @@ export function VerificationQueuePage() {
               <Crest/>
               <h3>KOLEHIYO NG LUNGSOD NG DASMARIÑAS</h3>
               <span>OFFICIAL STUDENT DOCUMENT</span>
-              <div/><div/><div className="short"/>
-              <p>Scanned document preview</p>
+              {documentUrl
+                ? <div className="document-viewer">
+                    <iframe src={documentUrl} title={`${rowUnderReview.document} for ${rowUnderReview.studentName}`}/>
+                  </div>
+                : documentError
+                  ? <p className="document-note">{documentError}</p>
+                  : <p className="document-note">Loading the submitted document…</p>}
+              {documentUrl && documentMime && !documentMime.startsWith('image/') && (
+                <a className="btn btn-small btn-outline" href={documentUrl} target="_blank" rel="noreferrer" download>
+                  <Icon name="download"/> Open in a new tab
+                </a>
+              )}
             </div>
           </div>
 

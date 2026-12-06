@@ -54,6 +54,18 @@ export const reviewSchema = z
 
 export const uploadSchema = z.object({
   file: z.string().trim().min(1, 'A filename is required').max(260),
+  /**
+   * The file's bytes, base64-encoded. Optional so a client can record a filename
+   * without attaching content — the coordinator-side flow does that — but when it
+   * is present the route stores and serves the real document.
+   *
+   * 10 MB of bytes becomes roughly 13.4 MB of base64, so the string is capped a
+   * little above that rather than at the exact encoded length.
+   */
+  contentBase64: z
+    .string()
+    .max(14_000_000, 'That file is too large. The limit is 10 MB.')
+    .optional(),
 })
 
 export const issueCertificatesSchema = z.object({

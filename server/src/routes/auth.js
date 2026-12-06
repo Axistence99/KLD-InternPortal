@@ -4,7 +4,8 @@ import {
   clearSessionCookie, hashPassword, requireAuth, setSessionCookie,
   signToken, verifyPassword,
 } from '../auth.js'
-import { Activity, User } from '../models.js'
+import { Activity, Requirement, User } from '../models.js'
+import { checklistRowsFor } from '../checklist.js'
 import { loginSchema, registerSchema } from '../validation.js'
 
 export const authRouter = Router()
@@ -78,6 +79,17 @@ authRouter.post('/register', registerLimiter, async (req, res, next) => {
       // are created by the seed script or by another coordinator, never here.
       role: 'student',
     })
+
+    /**
+     * Give every new account the document checklist straight away.
+     *
+     * Without this a freshly registered student saw an empty requirement screen
+     * and had no row to upload against, so the whole flow was unusable for
+     * anyone who was not one of the seeded demo accounts. insertMany with
+     * ordered:false tolerates the unique index on (student, phase, name) if a
+     * retry races a first attempt.
+     */
+    await Requirement.insertMany(checklistRowsFor(user._id), { ordered: false }).catch(() => {})
 
     await Activity.create({
       actor: name,

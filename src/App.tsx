@@ -24,8 +24,11 @@ const DEMO_CREDENTIALS: Record<'student' | 'admin', { email: string; password: s
 /** Server requirement rows -> the shape the existing screens already render. */
 function toDocumentRecords(rows: ApiRequirement[]): DocumentRecord[] {
   return rows.map(row => ({
+    // Carried so an upload or download can address the right database row.
+    id: row.id,
     name: row.name,
     file: row.file,
+    hasFile: row.hasFile,
     status: row.status,
     remarks: row.remarks ?? undefined,
   }))

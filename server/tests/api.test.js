@@ -248,8 +248,11 @@ describe('requirements', () => {
     assert.equal(verdict.status, 200)
     assert.equal(verdict.body.requirement.status, 'Verified')
 
+    // The checklist is ordered by `order`, so the reviewed row is looked up by
+    // name rather than assumed to be first.
     const mine = await agent.get('/api/requirements')
-    assert.equal(mine.body.requirements[0].status, 'Verified')
+    const reviewed = mine.body.requirements.find(r => r.name === 'Medical Clearance / Health Certificate')
+    assert.equal(reviewed.status, 'Verified')
 
     const logs = await coordinator.get('/api/activity')
     assert.ok(logs.body.activity.some(a => a.action === 'Approved a document'))
@@ -266,13 +269,28 @@ describe('requirements', () => {
   })
 
   it('resubmitting clears the old rejection remark', async () => {
-    const { agent, requirement } = await studentWithRequirement('resubmit@kld.edu.ph')
-    await agent.post(`/api/requirements/${requirement._id}/upload`).send({ file: 'bad.pdf' })
+    const session = await signedInStudent('resubmit@kld.edu.ph')
+    // Reviewing a placeholder named "Medical Clearance" moves the verdict onto the
+    // student's canonical "Medical Clearance / Health Certificate" row, so that is
+    // the row the student then re-uploads against.
+    const placeholder = await Requirement.create({
+      student: session.user.id, name: 'Medical Clearance', phase: 'pre', order: 99,
+    })
+    await session.agent.post(`/api/requirements/${placeholder._id}/upload`).send({ file: 'bad.pdf' })
+
     const coordinator = await signedInCoordinator('resubmitcoord@kld.edu.ph')
     await coordinator
-      .post(`/api/requirements/${requirement._id}/review`)
+      .post(`/api/requirements/${placeholder._id}/review`)
       .send({ decision: 'Rejected', remarks: 'Blurry' })
-    const again = await agent.post(`/api/requirements/${requirement._id}/upload`).send({ file: 'good.pdf' })
+
+    const mine = await session.agent.get('/api/requirements')
+    const targeted = mine.body.requirements.find(r => r.name === 'Medical Clearance / Health Certificate')
+    assert.equal(targeted.status, 'Rejected')
+    assert.equal(targeted.remarks, 'Blurry')
+
+    const again = await session.agent
+      .post(`/api/requirements/${targeted.id}/upload`)
+      .send({ file: 'good.pdf' })
     assert.equal(again.body.requirement.remarks, null)
     assert.equal(again.body.requirement.status, 'Pending Review')
   })
@@ -324,5 +342,113 @@ describe('stats', () => {
     const students = await User.countDocuments({ role: 'student' })
     const card = res.body.stats.find(s => s.key === 'students')
     assert.equal(card.value, students)
+  })
+})
+
+describe('document files', () => {
+  /** The smallest thing that is genuinely a PDF, for the magic-number check. */
+  const REAL_PDF = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF')
+
+  /** `signedInStudent` returns `{ agent, user }`, so callers pass that object. */
+  async function submittedRequirement(session) {
+    const list = await session.agent.get('/api/requirements')
+    const target = list.body.requirements[0]
+    assert.ok(target, 'a newly registered student should already have a checklist')
+    return target
+  }
+
+  it('stores the uploaded bytes and serves them back unchanged', async () => {
+    const session = await signedInStudent('files@kld.edu.ph')
+    const target = await submittedRequirement(session)
+
+    const upload = await session.agent
+      .post(`/api/requirements/${target.id}/upload`)
+      .send({ file: 'medical-clearance.pdf', contentBase64: REAL_PDF.toString('base64') })
+    assert.equal(upload.status, 200)
+    assert.equal(upload.body.requirement.status, 'Pending Review')
+    assert.equal(upload.body.requirement.hasFile, true)
+
+    const download = await session.agent.get(`/api/requirements/${target.id}/file`)
+    assert.equal(download.status, 200)
+    assert.equal(download.headers['content-type'], 'application/pdf')
+    // The body must be the exact bytes, not a JSON-escaped or truncated version.
+    assert.equal(Buffer.byteLength(download.body), REAL_PDF.length)
+    assert.ok(Buffer.from(download.body).equals(REAL_PDF))
+  })
+
+  it('marks a requirement without bytes as hasFile: false', async () => {
+    const session = await signedInStudent('nofile@kld.edu.ph')
+    const target = await submittedRequirement(session)
+    assert.equal(target.hasFile, false)
+
+    const download = await session.agent.get(`/api/requirements/${target.id}/file`)
+    assert.equal(download.status, 404)
+    assert.match(download.body.error, /no file has been uploaded/i)
+  })
+
+  it('rejects a file whose content is not a PDF, PNG or JPEG', async () => {
+    const session = await signedInStudent('fake@kld.edu.ph')
+    const target = await submittedRequirement(session)
+
+    const res = await session.agent
+      .post(`/api/requirements/${target.id}/upload`)
+      .send({ file: 'disguised.pdf', contentBase64: Buffer.from('#!/bin/sh\nid\n').toString('base64') })
+    assert.equal(res.status, 400)
+    assert.match(res.body.error, /not a PDF, PNG or JPEG/i)
+  })
+
+  it('rejects a file over 10 MB', async () => {
+    const session = await signedInStudent('big@kld.edu.ph')
+    const target = await submittedRequirement(session)
+
+    const oversize = Buffer.alloc(10 * 1024 * 1024 + 16, 0x41)
+    oversize.write('%PDF-')
+    const res = await session.agent
+      .post(`/api/requirements/${target.id}/upload`)
+      .send({ file: 'huge.pdf', contentBase64: oversize.toString('base64') })
+    assert.equal(res.status, 400)
+    assert.match(res.body.error, /limit is 10 MB/i)
+  })
+
+  it('will not let one student read another student\'s document', async () => {
+    const ownerSession = await signedInStudent('files-owner@kld.edu.ph')
+    const target = await submittedRequirement(ownerSession)
+    await ownerSession.agent
+      .post(`/api/requirements/${target.id}/upload`)
+      .send({ file: 'mine.pdf', contentBase64: REAL_PDF.toString('base64') })
+
+    const strangerSession = await signedInStudent('stranger@kld.edu.ph')
+    const res = await strangerSession.agent.get(`/api/requirements/${target.id}/file`)
+    assert.equal(res.status, 403)
+  })
+
+  it('lets a coordinator read any student\'s document', async () => {
+    const ownerSession = await signedInStudent('reviewed@kld.edu.ph')
+    const target = await submittedRequirement(ownerSession)
+    await ownerSession.agent
+      .post(`/api/requirements/${target.id}/upload`)
+      .send({ file: 'theirs.pdf', contentBase64: REAL_PDF.toString('base64') })
+
+    const coordinator = await signedInCoordinator('viewer@kld.edu.ph')
+    const res = await coordinator.get(`/api/requirements/${target.id}/file`)
+    assert.equal(res.status, 200)
+    assert.equal(Buffer.byteLength(res.body), REAL_PDF.length)
+  })
+
+  it('deletes the previous bytes when a document is replaced', async () => {
+    const session = await signedInStudent('replace@kld.edu.ph')
+    const target = await submittedRequirement(session)
+    const { StoredFile } = await import('../src/models.js')
+
+    await session.agent.post(`/api/requirements/${target.id}/upload`)
+      .send({ file: 'first.pdf', contentBase64: REAL_PDF.toString('base64') })
+    const afterFirst = await StoredFile.countDocuments({})
+
+    await session.agent.post(`/api/requirements/${target.id}/upload`)
+      .send({ file: 'second.pdf', contentBase64: REAL_PDF.toString('base64') })
+    const afterSecond = await StoredFile.countDocuments({})
+
+    // One in, one out: a replacement must not leave an orphan behind.
+    assert.equal(afterSecond, afterFirst)
   })
 })

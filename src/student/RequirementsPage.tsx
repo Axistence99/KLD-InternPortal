@@ -16,6 +16,21 @@ function formatMegabytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
+/** Reads a File's bytes as base64, the encoding the upload route accepts. */
+function fileToBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    // The data URL is "data:<mime>;base64,<payload>"; only the payload is wanted.
+    reader.onload = () => {
+      const result = String(reader.result ?? '')
+      const comma = result.indexOf(',')
+      comma === -1 ? reject(new Error('Could not read that file.')) : resolve(result.slice(comma + 1))
+    }
+    reader.onerror = () => reject(new Error('Could not read that file.'))
+    reader.readAsDataURL(file)
+  })
+}
+
 /**
  * Student requirement checklist. Pre-deployment rows are owned by App because
  * the coordinator's verification queue writes into the same list; Post-OJT rows
@@ -33,6 +48,8 @@ export function RequirementsPage({ preDeploymentDocuments, postOjtDocuments, onR
   const [tab, setTab] = useState<ChecklistTab>('pre-deployment')
   const [documentBeingReplaced, setDocumentBeingReplaced] = useState<DocumentRecord | null>(null)
   const [replacementFileName, setReplacementFileName] = useState('')
+  /** The chosen file itself — the bytes are what gets stored, not just the name. */
+  const [replacementFile, setReplacementFile] = useState<File | null>(null)
   const [replacementFileError, setReplacementFileError] = useState('')
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [previewNotice, setPreviewNotice] = useState<{ title: string; body: string } | null>(null)
@@ -43,6 +60,7 @@ export function RequirementsPage({ preDeploymentDocuments, postOjtDocuments, onR
   const closeReplacementDialog = () => {
     setDocumentBeingReplaced(null)
     setReplacementFileName('')
+    setReplacementFile(null)
     setReplacementFileError('')
   }
   const replacementDialogRef = useDialog(closeReplacementDialog)
@@ -62,6 +80,7 @@ export function RequirementsPage({ preDeploymentDocuments, postOjtDocuments, onR
     const selectedFile = event.target.files?.[0]
     if (!selectedFile) {
       setReplacementFileName('')
+      setReplacementFile(null)
       setReplacementFileError('')
       return
     }
@@ -79,6 +98,7 @@ export function RequirementsPage({ preDeploymentDocuments, postOjtDocuments, onR
       return
     }
     setReplacementFileName(selectedFile.name)
+    setReplacementFile(selectedFile)
     setReplacementFileError('')
   }
 
@@ -101,13 +121,50 @@ export function RequirementsPage({ preDeploymentDocuments, postOjtDocuments, onR
     setUploading(true)
     setUploadError('')
     try {
-      await api.uploadRequirement(id, replacementFileName)
+      // Base64 in the JSON body keeps one request shape for every route and
+      // avoids adding a multipart parser. The server re-checks type and size.
+      const contentBase64 = replacementFile ? await fileToBase64(replacementFile) : undefined
+      await api.uploadRequirement(id, replacementFileName, contentBase64)
       closeReplacementDialog()
       await onReload()
     } catch (error) {
       setUploadError(error instanceof ApiError ? error.message : 'Upload failed')
     } finally {
       setUploading(false)
+    }
+  }
+
+  /**
+   * Fetches the stored bytes and hands them to the browser as a download.
+   *
+   * A temporary object URL is used because the document is behind an httpOnly
+   * cookie and cannot be linked directly. It is revoked afterwards so the blob
+   * is not kept alive for the life of the page.
+   */
+  const downloadDocument = async (document: DocumentRecord) => {
+    if (!document.id) {
+      setUploadError('This requirement has no database record yet.')
+      return
+    }
+    if (!document.hasFile) {
+      setPreviewNotice({
+        title: 'No file stored for this requirement',
+        body: `"${document.file}" was recorded before file storage existed, so there are no bytes to open. Upload it again to store the document itself.`,
+      })
+      return
+    }
+    try {
+      const blob = await api.requirementFile(document.id)
+      const url = URL.createObjectURL(blob)
+      const link = window.document.createElement('a')
+      link.href = url
+      link.download = document.file || 'document'
+      window.document.body.appendChild(link)
+      link.click()
+      link.remove()
+      URL.revokeObjectURL(url)
+    } catch (error) {
+      setUploadError(error instanceof ApiError ? error.message : 'Could not download that document.')
     }
   }
 
@@ -138,11 +195,8 @@ export function RequirementsPage({ preDeploymentDocuments, postOjtDocuments, onR
               {document.file
                 ? <button
                     className="file-link"
-                    aria-label={`Preview uploaded file ${document.file}`}
-                    onClick={() => setPreviewNotice({
-                      title: 'File preview is not available',
-                      body: `In the deployed system, ${document.file} would open here. This build holds no uploaded files, so there is nothing to display yet.`,
-                    })}
+                    aria-label={`Open uploaded file ${document.file}`}
+                    onClick={() => void downloadDocument(document)}
                   >
                     <div>PDF</div>
                     <span><b>{document.file}</b><small>Uploaded May {18 + index}, 2025</small></span>
@@ -168,11 +222,8 @@ export function RequirementsPage({ preDeploymentDocuments, postOjtDocuments, onR
                 : document.file
                   ? <button
                       className="icon-button"
-                      aria-label={`Preview ${document.name}`}
-                      onClick={() => setPreviewNotice({
-                        title: 'File preview is not available',
-                        body: `In the deployed system, ${document.file} would open here. This build holds no uploaded files, so there is nothing to display yet.`,
-                      })}
+                      aria-label={`Download ${document.name}`}
+                      onClick={() => void downloadDocument(document)}
                     ><Icon name="eye"/></button>
                   : <button
                       className="btn btn-small btn-outline"

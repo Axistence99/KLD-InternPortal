@@ -102,7 +102,10 @@ const requirementSchema = new Schema(
     /** 'pre' = before deployment, 'post' = after OJT. */
     phase: { type: String, enum: ['pre', 'post'], default: 'pre' },
     order: { type: Number, default: 0 },
+    /** Display name of the submitted scan, e.g. "medical-clearance.pdf". */
     file: { type: String, default: '' },
+    /** The StoredFile holding the actual bytes, if one was uploaded. */
+    fileId: { type: Schema.Types.ObjectId, ref: 'StoredFile', default: null },
     status: {
       type: String,
       enum: ['Verified', 'Pending Review', 'Rejected', 'Not Submitted'],
@@ -119,6 +122,34 @@ const requirementSchema = new Schema(
 /** One student cannot have two rows with the same requirement name in a phase. */
 requirementSchema.index({ student: 1, phase: 1, name: 1 }, { unique: true })
 requirementSchema.index({ student: 1, order: 1 })
+
+/**
+ * The bytes of an uploaded document.
+ *
+ * Kept in its own collection rather than as a Buffer field on Requirement so a
+ * checklist read never has to drag megabytes of PDFs through the query, and so a
+ * file can be replaced without rewriting the checklist row.
+ *
+ * Storing files in the database is a deliberate trade for this project: it needs
+ * no bucket, no credentials and no extra service, and the free Atlas tier has
+ * room for the handful of scans a class produces. It is not the right home for
+ * large volumes — a real deployment would put these in object storage and keep
+ * only the key here.
+ */
+const storedFileSchema = new Schema(
+  {
+    /** Owner, so a student can only read back their own uploads. */
+    student: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    filename: { type: String, required: true, trim: true },
+    mimeType: { type: String, required: true },
+    size: { type: Number, required: true },
+    /** Raw bytes. `select: false` keeps them out of every ordinary query. */
+    data: { type: Buffer, required: true, select: false },
+  },
+  { timestamps: true },
+)
+
+storedFileSchema.index({ student: 1, createdAt: -1 })
 
 const certificateSchema = new Schema(
   {
@@ -152,6 +183,8 @@ activitySchema.index({ createdAt: -1 })
 
 export const Company = model('Company', companySchema)
 export const User = model('User', userSchema)
+export const StoredFile = mongoose.models.StoredFile || mongoose.model('StoredFile', storedFileSchema)
+
 export const Requirement = model('Requirement', requirementSchema)
 export const Certificate = model('Certificate', certificateSchema)
 export const Activity = model('Activity', activitySchema)

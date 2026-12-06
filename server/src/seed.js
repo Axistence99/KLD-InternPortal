@@ -2,7 +2,9 @@ import 'dotenv/config'
 import { pathToFileURL } from 'node:url'
 import { connect, disconnect } from './db.js'
 import { hashPassword } from './auth.js'
-import { Activity, Certificate, Company, Requirement, User } from './models.js'
+import { PRE_DEPLOYMENT, POST_OJT, checklistRowsFor } from './checklist.js'
+import { buildSamplePdf } from './sample-file.js'
+import { Activity, Certificate, Company, Requirement, StoredFile, User } from './models.js'
 
 /**
  * Seeds the database with the same data the prototype shipped with, so the UI
@@ -21,23 +23,6 @@ const COMPANIES = [
   { name: 'Cavite Provincial HR Office', address: 'Trece Martires City', contactPerson: 'Mr. Ramon S. Diaz', field: 'Human Resources', quota: 12, occupied: 5 },
   { name: 'Unilever Philippines, Inc.', address: 'General Trias, Cavite', contactPerson: 'Ms. Karen Lim', field: 'Industrial Psychology', quota: 8, occupied: 8 },
   { name: 'Wellness First Psychological Services', address: 'Imus City, Cavite', contactPerson: 'Dr. M. Garcia', field: 'Clinical Support', quota: 5, occupied: 3 },
-]
-
-const PRE_DEPLOYMENT = [
-  'Signed Letter of Intent (LOI)',
-  'Curriculum Vitae',
-  'Medical Clearance / Health Certificate',
-  'Student Insurance Policy / Official Receipt',
-  'Signed KLD Memorandum of Agreement (MOA)',
-  "Parent's / Guardian's Consent Form (Signed)",
-  'Certificate of Good Moral Character',
-]
-
-const POST_OJT = [
-  'Daily Time Record (DTR)',
-  'Accomplishment Report',
-  'Certificate of Completion',
-  'Evaluation Form from Supervisor',
 ]
 
 export async function seedDatabase({ quiet = false } = {}) {
@@ -160,6 +145,40 @@ export async function seedDatabase({ quiet = false } = {}) {
 
   const requirements = await Requirement.create(allRequirementRows)
   say(`Created ${requirements.length} requirement rows`)
+
+  /**
+   * Give every seeded row that claims a filename an actual PDF to point at.
+   *
+   * Without this the demo showed clickable file names that downloaded nothing and
+   * a review dialog that said "no file has been uploaded" while the queue said the
+   * document was waiting to be reviewed. The file is generated, not stored twice:
+   * one buffer per distinct document name, reshared between students.
+   */
+  const claimed = requirements.filter(row => row.file)
+  const byName = new Map()
+  for (const row of claimed) {
+    if (!byName.has(row.file)) {
+      byName.set(
+        row.file,
+        await StoredFile.create({
+          student: row.student,
+          filename: row.file,
+          mimeType: 'application/pdf',
+          size: 0,
+          data: buildSamplePdf(row.name.replace(/\.pdf$/, '').replace(/_/g, ' ')),
+        }),
+      )
+    }
+    const stored = byName.get(row.file)
+    // `size` is recorded from the real buffer so the download headers are right.
+    if (stored.size === 0) {
+      stored.size = stored.data.length
+      await stored.save()
+    }
+    row.fileId = stored._id
+    await row.save()
+  }
+  if (claimed.length) say(`Attached sample PDFs to ${claimed.length} submitted rows`)
 
   await Activity.create({
     actor: coordinator.name,
