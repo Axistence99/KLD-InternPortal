@@ -17,7 +17,7 @@ no persistence**. It must not be given real student records. See
 | Backend / API | ❌ | No server code, no endpoints |
 | Database | ❌ | No schema, no persistence |
 | Authentication service | ❌ | Sign-in is cosmetic |
-| CI/CD | ✅ | GitHub Actions → Netlify (`contents: read` only) |
+| CI/CD | ✅ | GitHub Actions → GitHub Pages |
 
 The only inbound attack surface is the static site itself plus the CI workflow. There are no
 requests originating from the app: no `fetch`, `XMLHttpRequest`, `WebSocket` or form
@@ -30,8 +30,8 @@ submission exists anywhere in `src/`.
 ### 2.1 Content Security Policy
 
 `vite.config.ts` (plugin `securityMetaTags`) injects a CSP `<meta http-equiv>` into the built
-document as a baseline. On Netlify (the production host), `public/_headers` additionally sends the
-full policy as a real `Content-Security-Policy` HTTP header, including `frame-ancestors 'none'`.
+document. GitHub Pages cannot set response headers, so meta is the only delivery mechanism
+available on this host.
 
 ```
 default-src 'self';
@@ -94,14 +94,12 @@ persisted client-side, so there is no cached PII to exfiltrate and no token to s
 
 `.github/workflows/deploy.yml`:
 
-- `permissions: contents: read` only — no write access to repo contents, Pages, or OIDC tokens
+- `permissions: contents: read`, `pages: write`, `id-token: write` — no write access to repo contents
 - Triggered only by `push` to `main` and `workflow_dispatch` — no `pull_request_target`,
   `workflow_run` or `issue_comment` triggers, so fork PRs cannot execute workflow code
-- No untrusted expression is interpolated into a `run:` shell block (`${GITHUB_SHA:0:7}` is a hex
-  commit prefix, never attacker-controlled text)
-- `NETLIFY_AUTH_TOKEN` and `NETLIFY_SITE_ID` come from repository secrets and are never echoed;
-  `--json` deploy output is parsed locally in the runner and only the public deploy URL is written
-  to `$GITHUB_OUTPUT` / `$GITHUB_STEP_SUMMARY`
+- No untrusted expression is interpolated into a `run:` shell block (`github.repository` is
+  a server-provided `owner/name`, never attacker-controlled)
+- `GITHUB_TOKEN` is passed as an HTTP header via `secrets`, never echoed to logs
 
 ### 2.6 Supply chain
 
@@ -185,24 +183,29 @@ There are no forms that submit to a server, no SQL, no shell execution, no files
 and no deserialization. These categories become relevant only when a backend exists; see 3.3
 for the requirements that will apply.
 
-### 3.8 Referrer policy — resolved on Netlify
-Both `<meta name="referrer" content="no-referrer">` and a real `Referrer-Policy: no-referrer`
-response header (from `public/_headers`) are sent on Netlify.
+### 3.8 Referrer policy is meta-only
+`<meta name="referrer" content="no-referrer">` is injected, but a meta referrer policy cannot
+override a `Referrer-Policy` set by a host that ignores meta. GitHub Pages sets no such header
+today, so the meta tag is effective in practice.
 
-### 3.9 Security headers on the current host — resolved on Netlify
-Netlify sends real HTTP response headers from `dist/_headers` (copied from `public/_headers` on
-every build and applied by `netlify deploy --dir=dist`):
+### 3.9 Security headers on the current host (partially mitigated)
+GitHub Pages cannot send response headers, so the **live GitHub Pages site** still lacks
+`X-Frame-Options`, `X-Content-Type-Options`, `Permissions-Policy` and a CSP *header*
+(`frame-ancestors` is ignored in meta CSP, so clickjacking protection remains absent there).
 
-- `netlify.toml` — mirrors the same header set for Netlify buildbot runs
-- `public/_headers` — CSP with `frame-ancestors 'none'`, `X-Frame-Options: DENY`,
-  `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, COOP/CORP, immutable
-  `/assets/*` caching, and `must-revalidate` on `/index.html`
-- `public/_redirects` — serves the app shell for unknown paths with status 200
+A header configuration now ships in the repository for hosts that support it:
 
-This closes the clickjacking (`frame-ancestors`) and MIME-sniffing gaps that could not be fixed on
-GitHub Pages. The workflow also asserts that `dist/_headers` and `dist/_redirects` exist before
-deploying. Note that making the GitHub repository private does **not** restrict who can visit the
-Netlify URL; Netlify site password protection requires Netlify Pro.
+- `netlify.toml` — full header set plus `frame-ancestors 'none'`, immutable asset caching
+- `public/_headers` — the same policy in the Cloudflare Pages / `_headers` convention
+- `public/_redirects` and a `netlify.toml` redirect — serve the app shell for unknown paths
+
+GitHub Pages *was* set to a branch source (`gh-pages`) for most of this project's life, so every
+push to `main` built and verified but never published. It is now set to **GitHub Actions**.
+
+`.github/workflows/deploy.yml` gains an optional `deploy-netlify` job that runs **only** when
+the `NETLIFY_AUTH_TOKEN` and `NETLIFY_SITE_ID` repository secrets are set; otherwise it logs a
+notice and is skipped. Deploying there closes this gap. Until then, treat the GitHub Pages
+deployment as having no clickjacking or MIME-sniffing protection.
 
 ### 3.10 Third-party font request — resolved
 Fonts are now self-hosted. `src/fonts.css` declares `@font-face` rules pointing at
@@ -241,8 +244,9 @@ values; nothing here needs a secret to run.
 | `FIGMA_PUBLIC_URL` | No | `vite.config.ts` | Overrides Vite `base` for Figma hosting. |
 | `GITHUB_PAGES` | No | `vite.config.ts` | `true` sets `base` to `/<repo>/` for Pages. |
 | `GITHUB_REPOSITORY` | No | `vite.config.ts` | Repo name used to build the `base` path. Set by Actions. |
-| `NETLIFY_AUTH_TOKEN` | CI production | `deploy.yml` | Authenticates Netlify CLI production deploys. Store as a repository **secret**; never in a file. |
-| `NETLIFY_SITE_ID` | CI production | `deploy.yml` | Netlify site API ID to deploy to. Store as a repository secret. |
+| `GITHUB_TOKEN` | CI only | `deploy.yml` | Reads the repo's Pages configuration. Provided automatically by GitHub; never stored in the repo. |
+| `NETLIFY_AUTH_TOKEN` | Optional | `deploy.yml` | Enables the optional Netlify deploy (the only way to get real response headers). Store as a repository **secret**; never in a file. |
+| `NETLIFY_SITE_ID` | Optional | `deploy.yml` | Netlify site to deploy to. Store as a repository secret. |
 
 Non-secret site configuration lives in `.figma/make/site.json` (title, description, robots,
 accessibility flags). It contains no credentials.
@@ -265,7 +269,7 @@ If you find a vulnerability:
 4. Include: affected file or URL, reproduction steps, impact, and any suggested fix.
 
 **Scope.** Please ensure you are testing against your own clone of this repository, not the
-live Netlify site. The deployed instance is a mock-data demo — it holds no real student
+live GitHub Pages site. The deployed instance is a mock-data demo — it holds no real student
 information, so demonstrating that "anyone can view the coordinator portal" or "state is lost
 on reload" reflects documented design limits (3.1–3.4), not a new finding.
 

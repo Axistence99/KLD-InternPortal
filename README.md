@@ -2,7 +2,7 @@
 
 A web portal for the BS Psychology practicum at Kolehiyo ng Lungsod ng Dasmariñas (KLD). It gives students one place to pick a host company, prepare their Letter of Intent, and track requirement submissions, and gives the OJT coordinator a desk for verifying documents, monitoring 400-hour deployment progress, and issuing endorsements and Certificates of Completion.
 
-Live site: hosted on Netlify and deployed automatically from `main` (see [Deployment](#deployment)). The old `world-dash-two.github.io/KLD-OJT/` address was retired when this repository became private, because GitHub Pages on a free organization plan only serves public repositories.
+Live site: https://world-dash-two.github.io/KLD-OJT/
 
 ## Current status
 
@@ -66,7 +66,7 @@ src/
 public/          Static files (KLD seal, campus photos, fonts, _headers, _redirects)
 ```
 
-When referencing files in `public/` from code, prefix them with `import.meta.env.BASE_URL` (for example `` `${import.meta.env.BASE_URL}kld-seal.png` ``). Netlify serves from `/`, but `BASE_URL` keeps assets working if the app is ever hosted under a subpath.
+When referencing files in `public/` from code, prefix them with `import.meta.env.BASE_URL` (for example `` `${import.meta.env.BASE_URL}kld-seal.png` ``). A bare `/kld-seal.png` works locally but breaks on GitHub Pages, where the site lives under `/KLD-OJT/`.
 
 ## Working on features
 
@@ -76,23 +76,15 @@ When referencing files in `public/` from code, prefix them with `import.meta.env
 
 ## Deployment
 
-Production is hosted on **Netlify** from this private repository. GitHub Actions builds the site and uploads `dist/` with the Netlify CLI, so Netlify does not need direct Git access to the private organization repository (which Netlify's Free plan does not include).
-
-Pushes to `main` (or **Actions → Deploy to Netlify → Run workflow**) run `.github/workflows/deploy.yml`:
+Pushes to `main` run `.github/workflows/deploy.yml`:
 
 1. Installs dependencies with `pnpm install --frozen-lockfile` on Node 22.
-2. Runs `pnpm build` (TypeScript check + Vite build with `base: '/'`). `GITHUB_PAGES` is intentionally not set.
-3. Verifies `dist/index.html`, `dist/_headers`, and `dist/_redirects` exist and contain no `/KLD-OJT/` subpath or Git LFS pointer text.
-4. Deploys `dist/` with `netlify-cli` `--prod` and writes the live URL to the workflow summary and the repository's **Deployments** panel (`netlify-production`).
+2. Builds with `GITHUB_PAGES=true`, which sets Vite's `base` to `/KLD-OJT/`.
+3. Deploys `dist/` to GitHub Pages when the repository's Pages source is set to **GitHub Actions** (the current setup).
 
-Required repository secrets (**Settings → Secrets and variables → Actions**):
+All GitHub Actions are pinned to full commit SHAs.
 
-- `NETLIFY_AUTH_TOKEN` — a Netlify personal access token
-- `NETLIFY_SITE_ID` — the Netlify site's API ID (**Site configuration → Site details**)
-
-Until both secrets are set, the workflow logs a notice and skips without failing. Create the Netlify site as a **manual deploy** site rather than connecting the private GitHub organization repository on Netlify's Free plan.
-
-All GitHub Actions are pinned to full commit SHAs. Netlify sends real security headers from `public/_headers` and SPA fallback rules from `public/_redirects` (mirrored in `netlify.toml`); `vite.config.ts` also injects a `<meta>` Content Security Policy as a fallback. Keep `netlify.toml`, `public/_headers`, and `vite.config.ts` in sync if an external API is added later.
+GitHub Pages cannot send custom HTTP response headers, so the Content Security Policy is injected as a `<meta>` tag in `vite.config.ts`. For a host that supports real headers, `netlify.toml`, `public/_headers`, and `public/_redirects` are already included, and the optional `deploy-netlify` job runs once `NETLIFY_AUTH_TOKEN` and `NETLIFY_SITE_ID` are added as repository secrets. Remember to update the CSP `connect-src` in all of those places if an external API is added later.
 
 ## More docs
 

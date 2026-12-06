@@ -1,15 +1,15 @@
 # Netlify configuration for the static build.
 #
-# Production deploys run from .github/workflows/deploy.yml via `netlify deploy
-# --dir=dist --prod`. On those CLI deploys Netlify reads `dist/_headers` and
-# `dist/_redirects` (copied from public/), NOT this file; keep public/_headers
-# and public/_redirects in sync with the blocks below. This file also lets the
-# same project build inside Netlify if Git integration is ever enabled later.
+# Why this file exists: GitHub Pages cannot send response headers, so
+# X-Frame-Options, X-Content-Type-Options, Permissions-Policy and a real
+# Content-Security-Policy *header* are impossible there. Deploying this same
+# build to Netlify (or any host that honours this file's header block) closes
+# the clickjacking and MIME-sniffing gaps documented in SECURITY.md.
 #
-# These headers add X-Frame-Options, X-Content-Type-Options, Permissions-Policy
-# and a real Content-Security-Policy header (including frame-ancestors, which a
-# <meta> CSP cannot express). Keep the CSP in sync with vite.config.ts
-# (plugin: securityMetaTags).
+# The CSP below is the header equivalent of the <meta> policy injected by
+# vite.config.ts (plugin: securityMetaTags). Keep them in sync: the meta tag
+# remains for hosts without header support, this header adds frame-ancestors,
+# which meta CSP cannot express.
 
 [build]
   command = "pnpm build"
@@ -17,7 +17,6 @@
 
 [build.environment]
   NODE_VERSION = "22"
-  PNPM_VERSION = "10.34.3"
 
 # SPA-style fallback: there is no router today, but an unknown path should still
 # return the app shell rather than a 404 page.

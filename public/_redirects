@@ -1,4 +1,4 @@
-# Netlify / Cloudflare Pages redirect rules (applied from dist/_redirects on deploy).
+# Netlify / Cloudflare Pages redirect rules.
 # There is no client-side router today, but a direct hit on an unknown path
 # should serve the app shell rather than a bare host 404.
 
