@@ -1,4 +1,5 @@
 import 'dotenv/config'
+import { pathToFileURL } from 'node:url'
 import { connect, disconnect } from './db.js'
 import { hashPassword } from './auth.js'
 import { Activity, Certificate, Company, Requirement, User } from './models.js'
@@ -179,8 +180,15 @@ export async function seedDatabase({ quiet = false } = {}) {
 /**
  * Only run automatically when this file is executed directly (`npm run seed`),
  * not when the server imports it to seed an empty in-memory database.
+ *
+ * Compared as resolved file URLs. The earlier check compared `import.meta.url`
+ * against the tail of `process.argv[1]`, which works on macOS and Linux but
+ * never matches on Windows: `argv[1]` is a backslash path while `import.meta.url`
+ * is a file:// URL. The script then exited successfully having done nothing and
+ * printed nothing, which looked exactly like a completed seed.
  */
-const invokedDirectly = process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop())
+const invokedDirectly =
+  !!process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href
 
 if (invokedDirectly) {
   connect()
