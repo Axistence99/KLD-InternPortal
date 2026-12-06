@@ -1,8 +1,11 @@
-import { useState } from 'react'
-import { INTERNS } from '../data/mockData'
+import { useEffect, useMemo, useState } from 'react'
+import { useApi } from '../hooks/useApi'
+import { api } from '../lib/api'
 import { initialsOf } from '../lib/documentDisplay'
-import { PrototypeNotice } from '../components/feedback'
+import { buildDocumentPdf } from '../lib/pdf'
+import { downloadTextFile } from '../lib/csv'
 import { Badge, Crest, Icon } from '../components/primitives'
+import { EmptyState } from '../components/feedback'
 import { PageHeading } from '../components/shared'
 
 type GeneratorMode = 'endorsement' | 'certificate'
@@ -21,10 +24,8 @@ const MODE_COPY: Record<GeneratorMode, {
   selectOption: string
   eligibilityNote: string
   previewTitle: string
-  previewBody: string
-  previewNames: string
   generateLabel: string
-  interns: typeof INTERNS
+  headingBody: string
 }> = {
   endorsement: {
     tabLabel: 'Batch Letter of Endorsement',
@@ -35,10 +36,8 @@ const MODE_COPY: Record<GeneratorMode, {
     selectOption: 'Metro Dasmariñas Medical Center',
     eligibilityNote: 'All 8 requirements verified',
     previewTitle: 'LETTER OF ENDORSEMENT',
-    previewBody: 'endorse the following Bachelor of Science in Psychology students for their 400-hour practicum at Metro Dasmariñas Medical Center:',
-    previewNames: '1. Maria Clara Santos\n2. Jerome D. Mendoza',
     generateLabel: 'Consolidated Batch Endorsement PDF',
-    interns: INTERNS.slice(0, 2),
+    headingBody: 'endorse the following Bachelor of Science in Psychology students for their practicum deployment:',
   },
   certificate: {
     tabLabel: 'Certificate of Completion',
@@ -49,43 +48,114 @@ const MODE_COPY: Record<GeneratorMode, {
     selectOption: 'May 2025 Completers',
     eligibilityNote: '400 hours · 3/3 deliverables',
     previewTitle: 'CERTIFICATE OF COMPLETION',
-    previewBody: 'certify that the student named below has satisfactorily completed the prescribed 400-hour practicum program:',
-    previewNames: 'CHRISTINE JOY LIM',
     generateLabel: 'Certificate of Completion PDF',
-    interns: INTERNS.slice(4),
+    headingBody: 'certify that the students named below have satisfactorily completed the prescribed 400-hour practicum program:',
   },
 }
 
 export function BatchGeneratorPage() {
-  const [notice, setNotice] = useState<{ title: string; body: string } | null>(null)
-
+  /**
+   * Real records, not sample rows. `api.eligibleStudents()` returns students who
+   * have finished their required hours and had every post-OJT deliverable
+   * verified — exactly who a certificate may be issued to, and who a current
+   * endorsement batch is drawn from.
+   *
+   * The page previously listed two hard-coded names behind a prototype notice, and
+   * both the generate and download buttons only explained that nothing would
+   * happen. Those two dead controls are the point of this rewrite.
+   */
+  const { data, loading, error } = useApi(() => api.eligibleStudents(), [])
   const [mode, setMode] = useState<GeneratorMode>('endorsement')
-  // Explicit selection rather than defaultChecked: the button below names the
-  // selected interns, so the count has to be real. A hardcoded "2" beside a
-  // list the user had ticked and unticked was simply wrong.
-  const [selectedInterns, setSelectedInterns] = useState<Set<string>>(
-    () => new Set(MODE_COPY.endorsement.interns.map(intern => intern.name)),
-  )
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [statusNote, setStatusNote] = useState<{ tone: 'ok' | 'error'; message: string } | null>(null)
+
   const copy = MODE_COPY[mode]
+  const students = useMemo(() => data?.students ?? [], [data])
+
+  /**
+   * Preselect for endorsement once the records arrive.
+   *
+   * The initial state cannot do it: `eligibleForMode` reads `students`, which is
+   * empty on the first render while the request is in flight, so the button showed
+   * "(0)" and stayed disabled until every box was ticked by hand. Keyed on the
+   * data so a refetch re-applies it, and skipped for certificate mode where the
+   * coordinator must choose deliberately.
+   */
+  const studentKey = students.map(student => student.id).join(',')
+  useEffect(() => {
+    if (mode !== 'endorsement' || !students.length) return
+    setSelectedIds(current => (current.size ? current : new Set(students.map(student => student.id))))
+  }, [studentKey, mode, students])
+
+  /**
+   * An endorsement covers a whole batch, so everyone eligible is preselected. A
+   * certificate is an individual legal document, so nothing is preselected there:
+   * issuing one nobody asked for would be worse than asking for a tick.
+   */
+  const eligibleForMode = (target: GeneratorMode) =>
+    target === 'endorsement' ? students.map(student => student.id) : []
 
   const switchMode = (nextMode: GeneratorMode) => {
     setMode(nextMode)
-    setSelectedInterns(new Set(MODE_COPY[nextMode].interns.map(intern => intern.name)))
+    setSelectedIds(new Set(eligibleForMode(nextMode)))
+    setStatusNote(null)
   }
 
-  const toggleIntern = (name: string) => {
-    setSelectedInterns(current => {
+  const toggleStudent = (id: string) => {
+    setSelectedIds(current => {
       const next = new Set(current)
-      if (next.has(name)) next.delete(name)
-      else next.add(name)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
       return next
     })
   }
 
-  const selectedCount = copy.interns.filter(intern => selectedInterns.has(intern.name)).length
+  const chosen = students.filter(student => selectedIds.has(student.id))
+
+  /** Builds the PDF from the current selection and hands it to the browser. */
+  const generate = () => {
+    if (!chosen.length) {
+      setStatusNote({ tone: 'error', message: 'Select at least one student first.' })
+      return
+    }
+    try {
+      const pdf = buildDocumentPdf({
+        heading: copy.previewTitle,
+        body: [`This is to formally ${copy.headingBody}`],
+        names: chosen.map((student, index) => `${index + 1}. ${student.name}`),
+        placeAndDate: `Issued this ${new Date().toLocaleDateString('en-GB', {
+          day: 'numeric', month: 'long', year: 'numeric',
+        })} at Kolehiyo ng Lungsod ng Dasmariñas.`,
+        signatory: 'MARK JOVEN S. DUMAS',
+        signatoryTitle: 'Student Industry Relations Coordinator',
+      })
+      const stamp = new Date().toISOString().slice(0, 10)
+      const filename = `${mode === 'endorsement' ? 'batch-endorsement' : 'certificate-of-completion'}-${stamp}.pdf`
+      downloadTextFile(filename, pdf, 'application/pdf')
+      setStatusNote({
+        tone: 'ok',
+        message: `${filename} downloaded for ${chosen.length} ${chosen.length === 1 ? 'student' : 'students'}.`,
+      })
+    } catch (buildError) {
+      /**
+       * A bare catch here hid a real failure once: the user only saw "could not
+       * build". The message is surfaced now — it is local text, nothing sensitive.
+       */
+      setStatusNote({
+        tone: 'error',
+        message: `Could not build that document: ${buildError instanceof Error ? buildError.message : String(buildError)}`,
+      })
+    }
+  }
+
+  if (loading) return <div className="empty-state">Loading eligible students…</div>
+  if (error) return <EmptyState icon="file" title="Could not load eligible students" body={error}/>
 
   return <>
-    <PageHeading title="Batch document generator" sub="Create formal endorsements and completion certificates from verified intern records."/>
+    <PageHeading
+      title="Batch document generator"
+      sub="Create formal endorsements and completion certificates from verified intern records."
+    />
 
     <div className="tabs">
       <button className={mode === 'endorsement' ? 'active' : ''} onClick={() => switchMode('endorsement')} aria-pressed={mode === 'endorsement'}>{MODE_COPY.endorsement.tabLabel}</button>
@@ -97,42 +167,48 @@ export function BatchGeneratorPage() {
         <span className="eyebrow">{copy.setupEyebrow}</span>
         <h2>{copy.heading}</h2>
         <p>{copy.description}</p>
-        <label>
-          {copy.selectLabel}
-          <select aria-label={copy.selectLabel}><option>{copy.selectOption}</option></select>
-        </label>
+
         <div className="select-list">
-          {copy.interns.map(intern =>
-            <label key={intern.name}>
+          {students.map(student =>
+            <label key={student.id}>
               <input
                 type="checkbox"
-                checked={selectedInterns.has(intern.name)}
-                onChange={() => toggleIntern(intern.name)}
-                aria-label={`Include ${intern.name}`}
+                checked={selectedIds.has(student.id)}
+                onChange={() => toggleStudent(student.id)}
+                aria-label={`Include ${student.name}`}
               />
-              <div className="avatar small">{initialsOf(intern.name)}</div>
-              <span><b>{intern.name}</b><small>{copy.eligibilityNote}</small></span>
+              <div className="avatar small">{initialsOf(student.name)}</div>
+              <span>
+                <b>{student.name}</b>
+                <small>{student.completedHours} of {student.requiredHours} hours completed</small>
+              </span>
               <Badge tone="emerald">Eligible</Badge>
             </label>,
           )}
         </div>
+
+        {!students.length && <EmptyState
+          icon="users"
+          title="Nobody is eligible yet"
+          body="A student appears here once their required hours are complete and every post-OJT deliverable has been verified."
+        />}
+
         <button
           className="btn btn-primary btn-full"
-          disabled={selectedCount === 0}
-          onClick={() => setNotice({
-            title: 'Batch generation is not connected yet',
-            body: `This would produce ${copy.generateLabel} for ${selectedCount} selected ${selectedCount === 1 ? 'intern' : 'interns'} and file it under their record. The build has no document server, so nothing is generated or saved.`,
-          })}
-        ><Icon name="file"/> Generate {copy.generateLabel} ({selectedCount})</button>
+          disabled={!chosen.length}
+          onClick={generate}
+        ><Icon name="file"/> Generate {copy.generateLabel} ({chosen.length})</button>
+
+        {statusNote && <div
+          className={statusNote.tone === 'error' ? 'validation error' : 'validation success'}
+          role={statusNote.tone === 'error' ? 'alert' : 'status'}
+        >{statusNote.message}</div>}
       </section>
 
       <section className="panel preview-panel">
         <div className="panel-head">
           <div><h2>Live document preview</h2><p>Generated from verified records</p></div>
-          <button className="icon-button" aria-label="Download generated document" onClick={() => setNotice({
-          title: 'Download is not available',
-          body: 'The preview is rendered from sample data. A real build would download the generated PDF here.',
-        })}><Icon name="download"/></button>
+          <button className="icon-button" aria-label="Download generated document" onClick={generate} disabled={!chosen.length}><Icon name="download"/></button>
         </div>
         <div className="paper formal">
           <div className="letterhead">
@@ -145,13 +221,16 @@ export function BatchGeneratorPage() {
           </div>
           <div className="gold-rule"/>
           <h3>{copy.previewTitle}</h3>
-          <p>This is to formally {copy.previewBody}</p>
-          <div className="formal-name">{copy.previewNames}</div>
-          <p>Issued this 24th day of May 2025 at Kolehiyo ng Lungsod ng Dasmariñas.</p>
+          <p>This is to formally {copy.headingBody}</p>
+          <div className="formal-name">
+            {chosen.length
+              ? chosen.map((student, index) => `${index + 1}. ${student.name}`).join('\n')
+              : 'Select students to preview the document'}
+          </div>
+          <p>Issued this {new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })} at Kolehiyo ng Lungsod ng Dasmariñas.</p>
           <div className="signature"><i/><b>MARK JOVEN S. DUMAS</b><span>Student Industry Relations Coordinator</span></div>
         </div>
       </section>
     </div>
-    {notice && <PrototypeNotice title={notice.title} body={notice.body} onClose={() => setNotice(null)}/>}
   </>
 }
