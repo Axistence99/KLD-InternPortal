@@ -80,6 +80,25 @@ You only do this once.
 > If your password contains `@`, `:` or `/`, URL-encode it (`@` becomes `%40`).
 > This is the single most common reason a connection string fails.
 
+## 1b. Check the connection string before anything else
+
+Paste your URI into `server/.env` as `MONGODB_URI`, then:
+
+```bash
+cd server
+npm run check-db
+```
+
+It never prints your password, only the host and database name, so the output is
+safe to share. It tells you which of the common problems you have:
+
+| Output | Fix |
+| --- | --- |
+| `The username or password is wrong` | Atlas → Database Access → Edit Password. If the password has `@ : / ?`, URL-encode it (`@` → `%40`) |
+| `The hostname does not resolve` | The string is incomplete, or SRV lookups are blocked on your network |
+| `Connected to the network but no cluster answered` | IP allowlist, or the cluster is still paused |
+| `The database is empty` | Run `npm run seed` |
+
 ## 2. Configure the API
 
 ```bash
