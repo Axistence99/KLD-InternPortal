@@ -95,9 +95,44 @@ safe to share. It tells you which of the common problems you have:
 | Output | Fix |
 | --- | --- |
 | `The username or password is wrong` | Atlas → Database Access → Edit Password. If the password has `@ : / ?`, URL-encode it (`@` → `%40`) |
-| `The hostname does not resolve` | The string is incomplete, or SRV lookups are blocked on your network |
+| `The hostname does not resolve` | The string is incomplete, or SRV lookups are blocked on your network — see 1c |
 | `Connected to the network but no cluster answered` | IP allowlist, or the cluster is still paused |
 | `The database is empty` | Run `npm run seed` |
+
+## 1c. If your network blocks SRV lookups
+
+A `mongodb+srv://` string requires the driver to resolve a DNS SRV record for
+`_mongodb._tcp.<cluster>.mongodb.net`. Some school, ISP and corporate networks
+refuse that query. Node reports `ECONNREFUSED` and the app cannot reach Atlas
+even though the cluster is healthy — the connection string and password are not
+at fault and re-typing them changes nothing.
+
+`npm run fix-uri` works around it. It resolves the record once over
+DNS-over-HTTPS (which ordinary HTTPS traffic, so it is not blocked), then
+rewrites `MONGODB_URI` in `server/.env` as a standard `mongodb://` URI listing
+all the replica-set members plus `replicaSet=` and `authSource=`. Standard URIs
+need no SRV lookup.
+
+```bash
+cd server
+npm run fix-uri     # rewrites .env, prints the result with the password masked
+npm run check-db    # should now connect
+```
+
+Expect output like:
+
+```
+Looking up the replica set for chuu.q8kxuen.mongodb.net over DNS-over-HTTPS …
+  found 3 members:
+    ac-hbzmo5v-shard-00-00.q8kxuen.mongodb.net:27017
+    ac-hbzmo5v-shard-00-01.q8kxuen.mongodb.net:27017
+    ac-hbzmo5v-shard-00-02.q8kxuen.mongodb.net:27017
+  authSource=admin&replicaSet=atlas-391zyb-shard-0
+```
+
+If it still fails after this, the block is on the TCP side rather than DNS and
+no connection string will get through; use a different network, or see
+section 0 to run without a database.
 
 ## 2. Configure the API
 

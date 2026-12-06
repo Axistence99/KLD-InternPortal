@@ -14,7 +14,8 @@
     "seed": "node src/seed.js",
     "test": "node --test tests/",
     "demo": "node src/index.js",
-    "check-db": "node src/check-db.js"
+    "check-db": "node src/check-db.js",
+    "fix-uri": "node src/fix-uri.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
