@@ -2,7 +2,11 @@ name: Deploy to GitHub Pages
 
 on:
   push:
-    branches: ['main']
+    # `main` is the default branch, but the MERN rewrite lives on `chua`, so a
+    # push to either should publish. Add the branch that has the work; do not
+    # rely on `main` alone, or the deployed site silently stays on the old
+    # prototype while the workflow still reports success.
+    branches: ['main', 'chua']
   workflow_dispatch:
 
 permissions:
