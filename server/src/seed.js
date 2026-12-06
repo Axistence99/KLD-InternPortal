@@ -39,9 +39,9 @@ const POST_OJT = [
   'Evaluation Form from Supervisor',
 ]
 
-async function seed() {
-  await connect()
-  console.log('Connected. Clearing existing collections…')
+export async function seedDatabase({ quiet = false } = {}) {
+  const say = quiet ? () => {} : (...args) => console.log(...args)
+  say('Connected. Clearing existing collections…')
 
   await Promise.all([
     Activity.deleteMany({}),
@@ -52,7 +52,7 @@ async function seed() {
   ])
 
   const companies = await Company.create(COMPANIES)
-  console.log(`Created ${companies.length} companies`)
+  say(`Created ${companies.length} companies`)
 
   const studentPassword = process.env.SEED_STUDENT_PASSWORD ?? 'Student#2025'
   const coordinatorPassword = process.env.SEED_COORDINATOR_PASSWORD ?? 'Coordinator#2025'
@@ -79,7 +79,7 @@ async function seed() {
     role: 'coordinator',
   })
 
-  console.log(`Created student ${student.email} and coordinator ${coordinator.email}`)
+  say(`Created student ${student.email} and coordinator ${coordinator.email}`)
 
   // A few extra students so the deployment tracker and stats are not empty.
   const extras = []
@@ -158,7 +158,7 @@ async function seed() {
   }
 
   const requirements = await Requirement.create(allRequirementRows)
-  console.log(`Created ${requirements.length} requirement rows`)
+  say(`Created ${requirements.length} requirement rows`)
 
   await Activity.create({
     actor: coordinator.name,
@@ -168,16 +168,27 @@ async function seed() {
     ipAddress: '127.0.0.1',
   })
 
-  console.log('\nSeed complete. Sign in with:')
-  console.log(`  student:     ${student.email} / ${studentPassword}`)
-  console.log(`  coordinator: ${coordinator.email} / ${coordinatorPassword}`)
-  console.log('\nChange these passwords before showing the app to anyone.')
+  say('\nSeed complete. Sign in with:')
+  say(`  student:     ${student.email} / ${studentPassword}`)
+  say(`  coordinator: ${coordinator.email} / ${coordinatorPassword}`)
+  say('\nChange these passwords before showing the app to anyone.')
 
-  await disconnect()
+  return { studentEmail: student.email, studentPassword, coordinatorEmail: coordinator.email, coordinatorPassword }
 }
 
-seed().catch(async error => {
-  console.error('Seed failed:', error)
-  await disconnect().catch(() => {})
-  process.exit(1)
-})
+/**
+ * Only run automatically when this file is executed directly (`npm run seed`),
+ * not when the server imports it to seed an empty in-memory database.
+ */
+const invokedDirectly = process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop())
+
+if (invokedDirectly) {
+  connect()
+    .then(() => seedDatabase())
+    .then(() => disconnect())
+    .catch(async error => {
+      console.error('Seed failed:', error)
+      await disconnect().catch(() => {})
+      process.exit(1)
+    })
+}

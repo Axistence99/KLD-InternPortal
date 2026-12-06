@@ -5,13 +5,35 @@ import mongoose from 'mongoose'
  * can call it repeatedly, and it returns the connection rather than mutating
  * global state, which keeps it usable from both the server and the seed script.
  */
+/**
+ * Starts a throwaway in-memory MongoDB. Used when MONGODB_URI is not set, so the
+ * project can be run and marked up without creating an Atlas account first.
+ *
+ * The data lives in memory and disappears when the process stops. That is a real
+ * limitation and the server says so loudly on startup, but it is far more useful
+ * than refusing to boot. Move to Atlas by setting MONGODB_URI in server/.env.
+ */
+let memoryServer = null
+
+async function startMemoryDatabase() {
+  const { MongoMemoryServer } = await import('mongodb-memory-server')
+  memoryServer = await MongoMemoryServer.create({ instance: { dbName: 'kld-practicum' } })
+  const base = memoryServer.getUri().replace(/\/$/, '')
+  return `${base}/kld-practicum`
+}
+
 export async function connect(uri = process.env.MONGODB_URI) {
-  if (!uri) {
-    throw new Error(
-      'MONGODB_URI is not set. Copy server/.env.example to server/.env and add your connection string.',
-    )
-  }
   mongoose.set('strictQuery', true)
+
+  if (!uri) {
+    console.warn(
+      '\n  MONGODB_URI is not set.\n' +
+      '  Starting an in-memory MongoDB for this session only.\n' +
+      '  Data is lost when this process stops. Set MONGODB_URI in server/.env\n' +
+      '  to persist data (see MERN_SETUP.md).\n',
+    )
+    uri = await startMemoryDatabase()
+  }
 
   if (mongoose.connection.readyState === 1) return mongoose.connection
 
@@ -26,6 +48,15 @@ export async function connect(uri = process.env.MONGODB_URI) {
 
 export async function disconnect() {
   await mongoose.disconnect()
+  if (memoryServer) {
+    await memoryServer.stop()
+    memoryServer = null
+  }
+}
+
+/** True when running against the throwaway in-memory database. */
+export function isInMemory() {
+  return memoryServer !== null
 }
 
 /** True when the database is reachable; the health endpoint reports this. */

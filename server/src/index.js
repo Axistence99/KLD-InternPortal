@@ -88,7 +88,20 @@ export function createApp() {
 if (process.env.NODE_ENV !== 'test') {
   const port = Number(process.env.PORT ?? 4000)
   connect()
-    .then(() => {
+    .then(async () => {
+      /**
+       * Seed on first boot if there are no users. Without this, an in-memory
+       * database would start empty and the demo accounts would not exist, which
+       * makes "cannot sign in" look like a bug. On a real Atlas database this is
+       * a no-op after the first run, and it never overwrites existing data.
+       */
+      const { User } = await import('./models.js')
+      if ((await User.estimatedDocumentCount()) === 0) {
+        console.log('Empty database — seeding demo data…')
+        const { seedDatabase } = await import('./seed.js')
+        const credentials = await seedDatabase({ quiet: true })
+        console.log(`\n  Sign in with:\n    student:     ${credentials.studentEmail} / ${credentials.studentPassword}\n    coordinator: ${credentials.coordinatorEmail} / ${credentials.coordinatorPassword}\n`)
+      }
       createApp().listen(port, '0.0.0.0', () => {
         console.log(`API listening on http://localhost:${port}`)
       })

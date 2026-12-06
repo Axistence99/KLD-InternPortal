@@ -11,9 +11,47 @@ the app telling you the truth, not a bug.
 
 ---
 
+## 0. Run it right now, with no database at all
+
+If you just want to see it working, skip straight to this. With no
+`MONGODB_URI` set, the API starts a **temporary in-memory MongoDB**, seeds the
+demo accounts, and runs exactly like the real thing:
+
+```bash
+cd server
+npm install
+npm run demo
+```
+
+Check **http://localhost:4000/api/health** returns `{"ok":true,"database":"connected"}`.
+Then in a second terminal, from the repository root:
+
+```bash
+npm install
+VITE_API_URL=http://localhost:4000 npm run dev
+```
+
+Sign in as `maria.santos@kld.edu.ph` / `Student#2025`.
+
+**The catch:** in-memory data disappears when the API process stops. Everything
+you upload, approve or reserve is gone on restart. That is fine for marking,
+screenshotting and demoing, and not fine for real use. For persistent data,
+continue with the Atlas section below.
+
+---
+
 ## 1. Create a free MongoDB database (Atlas)
 
 You only do this once.
+
+> **At first the free tier may not be visible.** Atlas allows **one free M0
+> cluster per organization**, so the "Deploy your cluster" screen hides M0 and
+> offers only paid tiers if an M0 already exists. Check the cluster list: you may
+> already have one (possibly **paused**). Click **Resume** on it, or create a
+> brand-new *Project* and create the cluster from inside that.
+>
+> Do **not** pick M30 to get past the screen — that is **$0.66/hour, about
+> $475/month**.
 
 1. Go to **https://www.mongodb.com/cloud/atlas/register** and sign up (free, no card).
 2. Create an **M0 Free** cluster. Any provider/region near you; the free tier is

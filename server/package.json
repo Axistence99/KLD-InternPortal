@@ -12,7 +12,8 @@
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
     "seed": "node src/seed.js",
-    "test": "node --test tests/"
+    "test": "node --test tests/",
+    "demo": "node src/index.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

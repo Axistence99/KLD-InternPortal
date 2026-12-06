@@ -18,8 +18,10 @@ the command is given so you can check it again.
 ---
 
 > **Running this project.** It is now a MERN app: the React front end needs the
-> Express API and a MongoDB database behind it. See **`MERN_SETUP.md`** for the
-> step-by-step guide (creating a free Atlas cluster, seeding, running both halves).
+> Express API behind it. The quickest path is `cd server && npm run demo` — with no
+> database configured the API starts a temporary in-memory MongoDB and seeds
+> itself, so no Atlas account is needed to try it. Data is lost on restart. See
+> **`MERN_SETUP.md`** for Atlas, seeding and deploying.
 > Starting only the front end will show "Cannot reach the server" on sign-in —
 > that is expected, not a bug.
 
