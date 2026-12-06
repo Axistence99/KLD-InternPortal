@@ -4,9 +4,16 @@ import type {
 } from '../types'
 
 /**
- * All datasets in this file are fixed seed values for the prototype. Nothing is
- * fetched, persisted or recalculated, so the dates and totals below will not
- * track the system clock. Replace this module wholesale when a backend arrives.
+ * Fixed constants shared by the two desks, kept here after the backend landed:
+ * the navigation definitions (STUDENT_NAV / ADMIN_NAV), the Letter of Intent
+ * defaults, the office's template list and the quick-rejection chips.
+ *
+ * The backend now owns every *record* (companies, requirements, students,
+ * certificates, activity) via server/. The remaining exports below this line
+ * (CURRENT_STUDENT, INITIAL_*, REVIEW_QUEUE, INTERNS, ACTIVITY_LOG, ...) are
+ * kept only for reference and are no longer imported by any screen; most of
+ * them are still wired to the hard-coded Maria Clara Santos persona.
+ * NOTE(review): dead exports here are candidates for deletion, not reuse.
  */
 
 /** Total practicum hours required by the BS Psychology program. */

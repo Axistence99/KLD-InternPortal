@@ -5,10 +5,16 @@ import { Certificate, Requirement, User } from '../models.js'
 export const studentsRouter = Router()
 
 /**
- * Students who have finished their required hours at a company, which is the
- * eligibility rule for a Certificate of Completion. `certificateIssued` is
- * computed here so the certificate screen does not have to cross-reference two
- * lists on the client.
+ * Students who have finished their required hours at a company.
+ *
+ * NOTE(review): this is the ONLY eligibility rule enforced. The UI copy says
+ * "DTR, Narrative Report and Supervisor Evaluation verified" — nothing here or
+ * in routes/certificates.js checks post-OJT requirement status, so a student
+ * can be issued a COC with every deliverable rejected. Either enforce phase:'post'
+ * verification here, or fix the copy to describe hours-only eligibility.
+ *
+ * `certificateIssued` is computed here so the certificate screen does not have
+ * to cross-reference two lists on the client.
  */
 studentsRouter.get('/eligible', requireCoordinator, async (_req, res, next) => {
   try {

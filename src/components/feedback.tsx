@@ -1,3 +1,4 @@
+// NOTE(review): useDialog is imported but unused in this module.
 import { useDialog } from '../hooks/useDialog'
 import { Icon } from './primitives'
 import type { IconName } from '../types'

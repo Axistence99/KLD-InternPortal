@@ -117,8 +117,10 @@ authRouter.post('/login', loginLimiter, async (req, res, next) => {
     // `.select('+passwordHash')` because the schema hides the hash by default.
     const user = await User.findOne({ email }).select('+passwordHash')
 
-    // Same response and same rough timing whether the user is missing or the
-    // password is wrong, so this endpoint cannot be used to enumerate accounts.
+    // Same response either way for unknown email vs wrong password — but NOT
+    // the same timing: a missing user skips bcrypt entirely, so response time
+    // leaks whether the email exists. A dummy-hash compare would equalise it.
+    // NOTE(review): timing side channel remains; low risk for this app.
     const ok = user ? await verifyPassword(password, user.passwordHash) : false
     if (!user || !ok) {
       return res.status(401).json({ error: 'Incorrect email or password' })

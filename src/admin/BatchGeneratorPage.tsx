@@ -12,8 +12,8 @@ type GeneratorMode = 'endorsement' | 'certificate'
 
 /**
  * Copies for both document modes are held in one object per mode so the JSX
- * below stays free of chained ternaries. The preview text mirrors what the
- * generated document would contain; nothing is actually rendered to PDF.
+ * below stays free of chained ternaries. The preview mirrors the generated PDF,
+ * which is built by src/lib/pdf.ts from exactly these values.
  */
 const MODE_COPY: Record<GeneratorMode, {
   tabLabel: string
@@ -56,9 +56,10 @@ const MODE_COPY: Record<GeneratorMode, {
 export function BatchGeneratorPage() {
   /**
    * Real records, not sample rows. `api.eligibleStudents()` returns students who
-   * have finished their required hours and had every post-OJT deliverable
-   * verified — exactly who a certificate may be issued to, and who a current
-   * endorsement batch is drawn from.
+   * have finished their required hours — the server does NOT check post-OJT
+   * verification, despite the copy below claiming it does. The same list backs
+   * both tabs, so the endorsement letter currently names students who have
+   * already finished (post-deployment), not those ready to deploy.
    *
    * The page previously listed two hard-coded names behind a prototype notice, and
    * both the generate and download buttons only explained that nothing would

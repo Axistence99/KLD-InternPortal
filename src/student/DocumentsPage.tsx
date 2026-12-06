@@ -62,6 +62,7 @@ export function CertificateModal({ student, issued, onIssue, onClose }: {
   onIssue?: () => void
   onClose: () => void
 }) {
+  // NOTE(review): hard-coded issue date — the API returns issuedAt on the certificate record.
   const dateIssued = 'May 24, 2025'
   const dialogRef = useDialog(onClose)
   const printCertificate = () => window.print()
@@ -93,7 +94,6 @@ export function CertificateModal({ student, issued, onIssue, onClose }: {
   </div>
 }
 
-/** Document templates and the interactive Letter of Intent builder. */
 /**
  * Renders an institutional template as a printable PDF.
  *
@@ -122,6 +122,7 @@ function downloadTemplate(name: string) {
         ],
     names: ['Student: ______________________________', 'Establishment: __________________________'],
     placeAndDate: `Issued ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })} at Kolehiyo ng Lungsod ng Dasmariñas.`,
+    // NOTE(review): office signatory — hard-coded here, in the LOI PDF below, and in the certificate sheet.
     signatory: 'MARK JOVEN S. DUMAS',
     signatoryTitle: 'Student Industry Relations Coordinator',
   })
@@ -130,6 +131,11 @@ function downloadTemplate(name: string) {
 }
 
 export function DocumentsPage({ certificateIssued }: { certificateIssued: boolean }) {
+  // NOTE(review): the LOI preview, its PDF, and the seeded certificate all say
+  // "MARIA CLARA SANTOS / BS Psychology 4A" regardless of who is signed in, and
+  // CURRENT_STUDENT is passed to CertificateModal below instead of the real
+  // /api/certificates/me record (which carries name, company, field, completed
+  // and issuedAt). Correct behaviour needs the certificate payload threaded in.
   const [letterFields, setLetterFields] = useState(INITIAL_LETTER_FIELDS)
   const [certificateOpen, setCertificateOpen] = useState(false)
 

@@ -17,6 +17,11 @@ export const PRE_DEPLOYMENT = [
   'Certificate of Good Moral Character',
 ]
 
+// NOTE(review): four POST rows, including "Certificate of Completion" — but the
+// whole UI describes THREE post-OJT deliverables (DTR, Narrative/Accomplishment
+// Report, Supervisor Evaluation) and the coordinator issues the COC. A student is
+// therefore being asked to upload the very document the office issues. The list
+// and the UI copy disagree; trimming this to the three deliverables is the fix.
 export const POST_OJT = [
   'Daily Time Record (DTR)',
   'Accomplishment Report',

@@ -30,6 +30,9 @@ const WORKSPACE_COPY: Record<PortalRole, {
   },
 }
 
+// NOTE(review): static demo copy — the bell is not wired to any endpoint, and
+// the "2 new" badge never changes. Placement pill below is likewise hard-coded
+// to Metro Dasmariñas Medical Center for every student.
 const NOTIFICATIONS = [
   { tone: 'rose', title: 'Document action required', body: 'Your insurance policy scan was rejected. Review the coordinator remarks.', age: '12 minutes ago' },
   { tone: 'green', title: 'Medical clearance verified', body: 'Your submission was approved by the coordinator.', age: 'Yesterday' },

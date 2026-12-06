@@ -61,6 +61,7 @@ export function ActivityTable({ compact = false, searchQuery = '', limit }: {
             <td>{row.target}</td>
             {!compact && <>
               <td><code>{row.ipAddress || '—'}</code></td>
+              {/* NOTE(review): decorative constant — every row renders "Recorded" regardless of content */}
               <td><span className="green-text">Recorded</span></td>
             </>}
           </tr>,

@@ -29,6 +29,11 @@ export async function seedDatabase({ quiet = false } = {}) {
   const say = quiet ? () => {} : (...args) => console.log(...args)
   say('Connected. Clearing existing collections…')
 
+  // NOTE(review): StoredFile is NOT cleared — re-seeding orphans every old blob.
+  // Worse, all non-seed "document.pdf" rows share ONE StoredFile, so when a
+  // student re-uploads, the upload route deletes that shared blob and breaks the
+  // other students' downloads. Seeding should clear StoredFile too and give each
+  // row its own file.
   await Promise.all([
     Activity.deleteMany({}),
     Certificate.deleteMany({}),
@@ -59,6 +64,7 @@ export async function seedDatabase({ quiet = false } = {}) {
   })
 
   const coordinator = await User.create({
+    // NOTE(review): seed coordinator is 'Mark Joven S. Dela Cruz' while every generated PDF and certificate signs 'MARK JOVEN S. DUMAS' — pick one identity.
     name: 'Mark Joven S. Dela Cruz',
     email: process.env.SEED_COORDINATOR_EMAIL ?? 'coordinator@kld.edu.ph',
     passwordHash: await hashPassword(coordinatorPassword),

@@ -31,6 +31,8 @@ export function VerificationQueuePage() {
     studentId: row.studentId,
     document: row.document,
     submittedAt: row.submittedAt ? new Date(row.submittedAt).toLocaleDateString() : '—',
+    // NOTE(review): the API only ever returns Pending Review rows, so the
+    // status filter's Verified/Rejected options can never match anything here.
     status: 'Pending',
     id: row.id,
   })) as ReviewQueueRow[]
@@ -119,6 +121,10 @@ export function VerificationQueuePage() {
    * otherwise every review would leak one until the page is unloaded.
    */
   const loadDocumentForReview = async (row: ReviewQueueRow) => {
+    // NOTE(review): no ordering guard against a slow earlier response — a fetch
+    // that resolves after the dialog closes or another row is opened leaks its
+    // blob URL or overwrites the current preview. verdictError is also not
+    // cleared in closeReviewDialog, so a stale error can follow the next row.
     if (documentUrlRef.current) URL.revokeObjectURL(documentUrlRef.current)
     documentUrlRef.current = null
     setDocumentUrl(null)
@@ -167,6 +173,7 @@ export function VerificationQueuePage() {
       <table>
         <thead><tr>{['Student', 'Document Type', 'Submitted', 'Status', 'Action'].map(column => <th key={column}>{column}</th>)}</tr></thead>
         <tbody>
+          {/* NOTE(review): React key must be row.id — one student can have several pending rows, and studentId collides */}
           {visibleRows.map(row =>
             <tr key={row.studentId}>
               <td><b>{row.studentName}</b><small>{row.studentId} · BS Psychology 4A</small></td>

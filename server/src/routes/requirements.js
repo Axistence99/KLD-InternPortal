@@ -41,6 +41,8 @@ export const requirementsRouter = Router()
  * the queue's label and had to be translated before it could be applied. It
  * belongs here now, next to the database write that depends on it.
  */
+// Rows the seed created under a short queue label get mapped back onto the
+// student's canonical checklist name so the verdict lands on the right document.
 const QUEUE_TO_REQUIREMENT_LABEL = {
   'Signed Letter of Intent': 'Signed Letter of Intent (LOI)',
   'Medical Clearance': 'Medical Clearance / Health Certificate',
@@ -78,10 +80,11 @@ requirementsRouter.get('/', requireAuth, async (req, res, next) => {
 })
 
 /**
- * Uploading a document. There is no file storage wired up — the body carries the
- * filename the client picked, exactly as the prototype did. The important change
- * is that the submission now becomes a 'Pending Review' row a coordinator can
- * actually see, instead of local state that vanished on refresh.
+ * Uploading a document. When contentBase64 is present the bytes are verified
+ * (magic numbers + 10 MB cap) and stored as a StoredFile; the checklist row then
+ * points at it via fileId, and old bytes are deleted on replacement. When only a
+ * filename is sent (coordinator-side flows), the row records the name so the
+ * queue can still show a submission — hasFile stays false until real bytes arrive.
  */
 requirementsRouter.post('/:id/upload', requireAuth, async (req, res, next) => {
   try {

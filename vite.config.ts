@@ -120,6 +120,10 @@ function securityMetaTags(): Plugin {
     }
   })()
 
+  // NOTE(review): process.env in a config file does NOT see a root .env — only
+  // real environment variables (or Vite's loadEnv(), unused here). So the API
+  // origin reaches the CSP only when exported in the shell or set in CI; a
+  // developer who puts VITE_API_URL in .env gets an API that the CSP forbids.
   const CONTENT_SECURITY_POLICY = [
     "default-src 'self'",
     "script-src 'self' 'unsafe-inline'",

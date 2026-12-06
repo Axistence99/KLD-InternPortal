@@ -33,6 +33,12 @@ after(async () => {
   await mongo.stop()
 })
 
+/**
+ * Integration suite for the Express API, run against an in-memory MongoDB.
+ * 30 tests across health, auth, the coordinator gate, company/slot maths,
+ * uploads (magic-number sniffing, size cap, per-student isolation), review
+ * verdicts, certificates and stats. Front end has no test runner of its own.
+ */
 /** Registers a student and returns an agent that keeps its session cookie. */
 async function signedInStudent(email = 'student@kld.edu.ph') {
   const agent = request.agent(app)

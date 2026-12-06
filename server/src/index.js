@@ -73,6 +73,10 @@ export function createApp() {
   }))
 
   /**
+   * NOTE(review): `attachUser` is mounted here once for every /api route, and
+   * some routers call it again per route (companies.js). It is idempotent but
+   * inconsistent — one mount at this level would be the single source of truth.
+   *
    * 100 kB was enough while an upload stored only a filename. Now the bytes travel
    * in the JSON body base64-encoded, so the limit has to clear 10 MB of binary
    * (about 13.4 MB encoded) plus envelope. Anything above this is refused here
@@ -109,7 +113,9 @@ export function createApp() {
   return app
 }
 
-/** Only start listening when run directly, so tests can import createApp. */
+/** Not "run directly" in the ESM sense — the suite sets NODE_ENV=test before
+ * importing this module, which is what keeps createApp() from binding the port
+ * during tests. Any other import (a script, a tool) WILL start listening. */
 if (process.env.NODE_ENV !== 'test') {
   const port = Number(process.env.PORT ?? 4000)
   connect()

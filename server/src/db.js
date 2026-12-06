@@ -4,10 +4,10 @@ import mongoose from 'mongoose'
  * Single place that owns the Mongo connection. `connect()` is idempotent so tests
  * can call it repeatedly, and it returns the connection rather than mutating
  * global state, which keeps it usable from both the server and the seed script.
- */
-/**
- * Starts a throwaway in-memory MongoDB. Used when MONGODB_URI is not set, so the
- * project can be run and marked up without creating an Atlas account first.
+ *
+ * When MONGODB_URI is not set it starts a throwaway in-memory MongoDB instead,
+ * so the project can be run and marked up without creating an Atlas account
+ * first.
  *
  * The data lives in memory and disappears when the process stops. That is a real
  * limitation and the server says so loudly on startup, but it is far more useful

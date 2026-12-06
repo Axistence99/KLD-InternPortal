@@ -185,4 +185,7 @@ export default function App() {
   />
 }
 
+// Re-exported for legacy consumers of this module. The type itself lives in
+// ./types; nothing inside this file uses it.
+// NOTE(review): ReviewDecision import above is only here to re-export it.
 export type { ReviewDecision }

@@ -6,6 +6,7 @@ import { CertificateModal } from '../student/DocumentsPage'
 import { Badge, Icon } from '../components/primitives'
 import { PageHeading, ToggleSwitch } from '../components/shared'
 
+// NOTE(review): the empty first header labels the selection checkbox column for screen readers.
 const TABLE_COLUMNS = ['', 'Student', 'Assigned HTE Company', 'Completion Record', 'Post-OJT Verification', 'COC Status', 'Action']
 
 /** Batch issuance of Certificates of Completion for interns with verified deliverables. */
@@ -37,6 +38,9 @@ export function CertificateGeneratorPage() {
       name: student.name,
       // The modal and the checkbox both key off `id`; studentId may be empty for
       // accounts created without one, so the database id is the safe value.
+      // NOTE(review): `id` here is the Mongo ObjectId — certificate previews
+      // print it where the school ID belongs (studentNumber is unused by the
+      // CertificateStudent type). Needs a type change to display studentId.
       id: student.id,
       studentNumber: student.studentId,
       company: student.company,

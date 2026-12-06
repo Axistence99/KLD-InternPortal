@@ -2,10 +2,12 @@
  * A very small PDF writer, enough for the formal letters and certificates this
  * app produces.
  *
- * Runs in the browser, so it cannot use Node's Buffer: every byte string is
- * produced with TextEncoder and the offsets are measured from those arrays. An
- * earlier version used Buffer and failed at runtime with "Buffer is not defined"
- * the moment the generate button was pressed.
+ * Runs in the browser, so it cannot use Node's Buffer. Every byte string is
+ * written one character per byte (see toBytes below) and offsets are measured
+ * on those Latin-1-range strings. An earlier version used Buffer and failed at
+ * runtime with "Buffer is not defined" the moment the generate button was
+ * pressed; a later one used TextEncoder, which is why the first draft of this
+ * note said TextEncoder — the offsets must be byte offsets either way.
  *
  * The project deliberately carries no PDF library: the documents are a heading, a
  * few paragraphs and print rules, and the dependency would outweigh the code it

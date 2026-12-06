@@ -38,9 +38,15 @@ certificatesRouter.get('/', requireAuth, requireCoordinator, async (req, res, ne
 })
 
 /**
- * Issuing certificates. A student who has not finished their required hours is
- * refused: the prototype let a coordinator issue a certificate to anyone, which
- * is the "unbacked compliance" problem in a different costume.
+ * Issuing certificates. Hours are enforced; post-OJT verification is NOT (see
+ * students.js NOTE). Two more sharp edges, both kept for this pass:
+ *
+ *  - The route answers 409 when every selected student is skipped, which
+ *    src/lib/api.ts turns into a bare "Request failed with status 409" — the
+ *    `skipped[].reason` list is dropped on non-2xx responses.
+ *  - `Certificate.studentId` is required, but registration never collects one
+ *    and `?? ''` is sent here; Mongoose rejects it and the coordinator gets a
+ *    500 instead of a per-student skip reason.
  */
 certificatesRouter.post('/', requireAuth, requireCoordinator, async (req, res, next) => {
   try {

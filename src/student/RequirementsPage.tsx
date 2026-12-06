@@ -32,12 +32,14 @@ function fileToBase64(file: File): Promise<string> {
 }
 
 /**
- * Student requirement checklist. Pre-deployment rows are owned by App because
- * the coordinator's verification queue writes into the same list; Post-OJT rows
- * are local to this component.
+ * Student requirement checklist. Bytes travel to the API (base64 inside the
+ * JSON body) and every re-read comes from the server; App.tsx owns the lists so
+ * a reload after upload or review refreshes exactly one copy.
  *
- * The "uploaded on" dates are derived from the row index because the prototype
- * has no real upload timestamps — replace once files come from a server.
+ * NOTE(review): rows render "Uploaded May {18 + index}, 2025" — a fabricated
+ * date. The API already returns submittedAt, but App.tsx drops it when mapping
+ * to DocumentRecord, so the UI cannot show a real date without a small type
+ * change. Left as-is to avoid behaviour changes in this pass.
  */
 export function RequirementsPage({ preDeploymentDocuments, postOjtDocuments, onReload }: {
   preDeploymentDocuments: DocumentRecord[]
@@ -66,10 +68,11 @@ export function RequirementsPage({ preDeploymentDocuments, postOjtDocuments, onR
 
   /**
    * Client-side gate only. The `accept` attribute is a hint the browser applies
-   * to the file picker, and nothing here is uploaded, so these checks protect
-   * the UI rather than a server. A real backend must repeat type/size validation
-   * and must never trust the filename: it can carry path separators and
-   * characters that break Content-Disposition headers.
+   * to the file picker; type/size are checked here too, but only as a UX
+   * convenience — the bytes ARE uploaded (base64) and the server re-checks them
+   * via magic numbers and a hard 10 MB cap before storing anything. It also
+   * never trusts the filename: it can carry path separators and characters that
+   * break Content-Disposition headers.
    *
    * There is deliberately no drag-and-drop handler. The dropzone used to read
    * "Choose file or drop here", which promised a gesture that did nothing; it
@@ -141,6 +144,8 @@ export function RequirementsPage({ preDeploymentDocuments, postOjtDocuments, onR
    * is not kept alive for the life of the page.
    */
   const downloadDocument = async (document: DocumentRecord) => {
+    // NOTE(review): errors here call setUploadError, but that state is only
+    // rendered inside the upload modal — outside the modal, failures are silent.
     if (!document.id) {
       setUploadError('This requirement has no database record yet.')
       return
@@ -197,7 +202,7 @@ export function RequirementsPage({ preDeploymentDocuments, postOjtDocuments, onR
                     onClick={() => void downloadDocument(document)}
                   >
                     <div>PDF</div>
-                    <span><b>{document.file}</b><small>Uploaded May {18 + index}, 2025</small></span>
+                    <span><b>{document.file}</b><small>{/* NOTE(review): fabricated date — submittedAt exists on the API row but is not mapped into DocumentRecord */}Uploaded May {18 + index}, 2025</small></span>
                   </button>
                 : <button
                     className="dropzone"

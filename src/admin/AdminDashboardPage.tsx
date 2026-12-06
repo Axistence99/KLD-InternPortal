@@ -18,6 +18,7 @@ const KPI_PRESENTATION = [
 
 export function AdminDashboardPage({ onNavigate }: { onNavigate: (page: number) => void }) {
   const { data, loading, error, reload } = useApi(
+    // NOTE(review): the activity page is fetched here and discarded — <ActivityTable> below issues its own request. Passing it down (or dropping it) would save one API call per dashboard mount.
     () => Promise.all([api.stats(), api.companies(), api.queue(), api.activity(1, 5), api.students()]).then(
       ([stats, companies, queue, activity, students]) => ({
         stats: stats.stats, companies: companies.companies, queue: queue.queue,

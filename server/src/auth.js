@@ -77,6 +77,9 @@ export function clearSessionCookie(res) {
 
 /** Populates `req.user` from the cookie. Does not reject; see requireAuth. */
 export async function attachUser(req, _res, next) {
+  // NOTE(review): no try/catch — if User.findById rejects (DB dropped mid-request,
+  // malformed ObjectId in a legacy token), Express 4 does not see the error and the
+  // request hangs instead of 401/500ing. Wrap in try/catch and call next(error).
   const token = req.cookies?.[COOKIE_NAME]
   if (!token) return next()
   const payload = verifyToken(token)

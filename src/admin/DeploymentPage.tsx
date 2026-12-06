@@ -25,6 +25,7 @@ export function DeploymentPage() {
   return <>
     <PageHeading title="Intern deployment tracker" sub="Monitor assigned placements, compliance, and practicum hour progress for all interns."/>
 
+    {/* NOTE(review): all three controls are inert — the search box has no value/onChange and both selects contain only their placeholder option. Either wire them to state or delete them. */}
     <div className="filterbar">
       <div className="searchbox"><Icon name="search"/><input placeholder="Search intern name or email..." aria-label="Search intern name or email"/></div>
       <select aria-label="Filter by HTE company"><option>All HTE companies</option></select>

@@ -41,6 +41,10 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # NOTE(review): VITE_API_URL is never forwarded to the build, so even after
+      # setting the repository variable as MERN_SETUP.md instructs, the deployed
+      # static site has no API origin baked in and sign-in cannot work. Wiring it
+      # (env: VITE_API_URL: ${{ vars.VITE_API_URL }}) is the missing link.
       - name: Build production bundle
         run: pnpm run build
         env:
