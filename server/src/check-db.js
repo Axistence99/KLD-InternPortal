@@ -19,7 +19,16 @@ function safeTarget(value) {
   try {
     const parsed = new URL(value)
     const host = parsed.host || '(no host)'
-    const database = parsed.pathname.replace(/^\//, '') || '(none — defaults to "test")'
+    /**
+     * A \`new URL\` gives \`pathname: ''\` for the multi-host form used after
+     * \`npm run fix-uri\` (\`mongodb://u:p@h1,h2,h3/db\`), so the database name came
+     * back as "?" and the output was useless. Read the path straight from the
+     * string instead, which works for both shapes.
+     */
+    const withoutScheme = value.replace(/^mongodb(\+srv)?:\/\//, '')
+    const afterHosts = withoutScheme.slice(withoutScheme.indexOf('/') === -1 ? withoutScheme.length : withoutScheme.indexOf('/'))
+    const database =
+      afterHosts.replace(/^\//, '').split('?')[0].trim() || '(none — defaults to "test")'
     return { host, database }
   } catch {
     return { host: value.replace(/:\/\/[^@]*@/, '://***@'), database: '?' }
