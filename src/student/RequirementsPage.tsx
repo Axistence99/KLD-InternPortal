@@ -1,5 +1,5 @@
 import { useRef, useState, type ChangeEvent } from 'react'
-import { EmptyState, PrototypeNotice } from '../components/feedback'
+import { EmptyState } from '../components/feedback'
 import { useDialog } from '../hooks/useDialog'
 import { api, ApiError } from '../lib/api'
 import { documentStatusLabel, documentStatusTone } from '../lib/documentDisplay'
@@ -52,7 +52,6 @@ export function RequirementsPage({ preDeploymentDocuments, postOjtDocuments, onR
   const [replacementFile, setReplacementFile] = useState<File | null>(null)
   const [replacementFileError, setReplacementFileError] = useState('')
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const [previewNotice, setPreviewNotice] = useState<{ title: string; body: string } | null>(null)
 
   const documents = tab === 'pre-deployment' ? preDeploymentDocuments : postOjtDocuments
   const verifiedCount = documents.filter(document => document.status === 'Verified').length
@@ -147,10 +146,9 @@ export function RequirementsPage({ preDeploymentDocuments, postOjtDocuments, onR
       return
     }
     if (!document.hasFile) {
-      setPreviewNotice({
-        title: 'No file stored for this requirement',
-        body: `"${document.file}" was recorded before file storage existed, so there are no bytes to open. Upload it again to store the document itself.`,
-      })
+      setUploadError(
+        `"${document.file}" has no stored file to open. Upload it again to save the document itself.`,
+      )
       return
     }
     try {
@@ -277,6 +275,5 @@ export function RequirementsPage({ preDeploymentDocuments, postOjtDocuments, onR
       </div>
     </div>}
 
-    {previewNotice && <PrototypeNotice title={previewNotice.title} body={previewNotice.body} onClose={() => setPreviewNotice(null)}/>}
   </>
 }
