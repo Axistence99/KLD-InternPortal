@@ -39,7 +39,17 @@ export function createApp() {
    * only do if the origin is named exactly and credentials are allowed. A
    * wildcard origin cannot be combined with cookies.
    */
-  const allowedOrigins = (process.env.CORS_ORIGIN ?? 'http://localhost:5173')
+  /**
+   * Dev defaults cover both the Vite dev server (5173) and `vite preview`
+   * (4173), because testing the production build locally is normal and the old
+   * single default made the API look broken with a CORS error in the console.
+   * In production CORS_ORIGIN must name the real site, so a preview port is not
+   * added there.
+   */
+  const defaultOrigins = process.env.NODE_ENV === 'production'
+    ? []
+    : ['http://localhost:5173', 'http://localhost:4173']
+  const allowedOrigins = (process.env.CORS_ORIGIN ?? defaultOrigins.join(','))
     .split(',')
     .map(origin => origin.trim())
     .filter(Boolean)
@@ -49,6 +59,14 @@ export function createApp() {
       // No Origin header means a same-origin or server-to-server request.
       if (!origin) return callback(null, true)
       if (allowedOrigins.includes(origin)) return callback(null, true)
+      // localhost and 127.0.0.1 are the same host but different origins, and a
+      // browser may use either, so in development accept the pair.
+      if (process.env.NODE_ENV !== 'production') {
+        const match = origin.match(/^http:\/\/(localhost|127\.0\.0\.1):(\d+)$/)
+        if (match && allowedOrigins.some(allowed => allowed.includes(`:${match[2]}`))) {
+          return callback(null, true)
+        }
+      }
       callback(new Error(`Origin ${origin} is not allowed`))
     },
     credentials: true,
