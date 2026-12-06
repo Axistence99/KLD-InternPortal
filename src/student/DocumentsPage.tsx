@@ -1,7 +1,8 @@
 import { CURRENT_STUDENT, INITIAL_LETTER_FIELDS, OFFICIAL_TEMPLATES, type LetterFields } from '../data/mockData'
 import { salutationFor } from '../lib/documentDisplay'
 import { useState } from 'react'
-import { PrototypeNotice } from '../components/feedback'
+import { buildDocumentPdf } from '../lib/pdf'
+import { downloadTextFile } from '../lib/csv'
 import { useDialog } from '../hooks/useDialog'
 import type { CertificateStudent } from '../types'
 import { Badge, Crest, Icon } from '../components/primitives'
@@ -93,10 +94,44 @@ export function CertificateModal({ student, issued, onIssue, onClose }: {
 }
 
 /** Document templates and the interactive Letter of Intent builder. */
+/**
+ * Renders an institutional template as a printable PDF.
+ *
+ * The template list describes forms the office issues — an MOA and a consent
+ * waiver — and the Download buttons now produce the form itself rather than a
+ * notice explaining that nothing would happen. The body here is the standard
+ * undertaking text, laid out for signature; the eight-page MOA counts in the list
+ * above are the office's own document lengths, so the generated page is an
+ * extract, and the PDF says so rather than pretending to be the full agreement.
+ */
+function downloadTemplate(name: string) {
+  const isWaiver = /consent/i.test(name)
+  const pdf = buildDocumentPdf({
+    heading: name.toUpperCase(),
+    body: isWaiver
+      ? [
+          'I, the undersigned parent or legal guardian of the student named below, give my consent for that student to undertake the required practicum at the host training establishment named in the Memorandum of Agreement.',
+          'I acknowledge that the student is expected to observe the rules of the host establishment, and I authorise the school to release the student\u2019s basic details to that establishment for the purpose of placement.',
+          'This consent covers the whole of the practicum period and may be withdrawn in writing addressed to the Office of Student Industry Relations.',
+        ]
+      : [
+          'This Memorandum of Agreement is entered into by Kolehiyo ng Lungsod ng Dasmariñas and the host training establishment named below, for the practicum placement of the student listed.',
+          'The college undertakes to endorse the student, to monitor attendance and performance, and to assign a faculty supervisor for the duration of the placement.',
+          'The host establishment undertakes to provide a work assignment suited to the student\u2019s field of study, to assign a supervisor, and to certify the number of hours completed at the end of the period.',
+          'This document is the signature page of the institutional form. Collect all required signatures before submitting it to the Office of Student Industry Relations.',
+        ],
+    names: ['Student: ______________________________', 'Establishment: __________________________'],
+    placeAndDate: `Issued ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })} at Kolehiyo ng Lungsod ng Dasmariñas.`,
+    signatory: 'MARK JOVEN S. DUMAS',
+    signatoryTitle: 'Student Industry Relations Coordinator',
+  })
+  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+  downloadTextFile(`${slug}.pdf`, pdf, 'application/pdf')
+}
+
 export function DocumentsPage({ certificateIssued }: { certificateIssued: boolean }) {
   const [letterFields, setLetterFields] = useState(INITIAL_LETTER_FIELDS)
   const [certificateOpen, setCertificateOpen] = useState(false)
-  const [downloadNotice, setDownloadNotice] = useState<string | null>(null)
 
   const updateLetterField = (key: keyof LetterFields, value: string) => {
     setLetterFields(current => ({ ...current, [key]: value }))
@@ -143,7 +178,7 @@ export function DocumentsPage({ certificateIssued }: { certificateIssued: boolea
             <button
               className="btn btn-small btn-outline"
               aria-label={`Download ${template.name} PDF`}
-              onClick={() => setDownloadNotice(`Downloading ${template.name} needs the document server, which this build does not include. In the deployed system the signed PDF would be saved to your device.`)}
+              onClick={() => downloadTemplate(template.name)}
             ><Icon name="download"/> Download PDF</button>
           </div>,
         )}
@@ -187,7 +222,24 @@ export function DocumentsPage({ certificateIssued }: { certificateIssued: boolea
             </div>
             <button
               className="btn btn-primary btn-full"
-              onClick={() => setDownloadNotice('The letter above is live and accurate. Generating the PDF needs the document server, so this build can preview it but not export it.')}
+              onClick={() => {
+                // The PDF is built from exactly the fields in the preview, so the
+                // export cannot disagree with what the student just checked.
+                const pdf = buildDocumentPdf({
+                  heading: 'LETTER OF INTENT',
+                  body: [
+                    letterFields.date,
+                    `To: ${letterFields.recipient}, ${letterFields.position}, ${letterFields.company}, ${letterFields.address}`,
+                    `Dear ${salutationFor(letterFields.recipient)}:`,
+                    letterFields.body,
+                    'Respectfully yours,',
+                  ],
+                  placeAndDate: `Prepared ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}.`,
+                  signatory: 'MARIA CLARA SANTOS',
+                  signatoryTitle: 'BS Psychology 4A',
+                })
+                downloadTextFile('letter-of-intent.pdf', pdf, 'application/pdf')
+              }}
             ><Icon name="download"/> Compile &amp; Download LOI PDF</button>
           </div>
         </div>
@@ -196,10 +248,5 @@ export function DocumentsPage({ certificateIssued }: { certificateIssued: boolea
 
     {certificateOpen && <CertificateModal student={CURRENT_STUDENT} issued onClose={() => setCertificateOpen(false)}/>}
 
-    {downloadNotice && <PrototypeNotice
-      title="Downloads are not available yet"
-      body={downloadNotice}
-      onClose={() => setDownloadNotice(null)}
-    />}
   </>
 }
