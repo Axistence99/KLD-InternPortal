@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Icon } from '../components/primitives'
 import { RoleSwitcher } from '../components/RoleSwitcher'
-import { api, ApiError, type SessionUser } from '../lib/api'
+import { api, API_CONFIGURED, ApiError, type SessionUser } from '../lib/api'
 import type { Role } from '../types'
 
 /**
@@ -106,6 +106,12 @@ export function Login({
 
         {/* The server's own message, announced rather than only coloured. */}
         {error && <div className="validation error" id="login-error" role="alert">{error}</div>}
+
+        {!API_CONFIGURED && <div className="validation" role="note" style={{ marginTop: 14 }}>
+          This static build has no backend attached, so signing in cannot work here.
+          Run the API locally (<code>npm run demo</code> in <code>server/</code>) and use{' '}
+          <code>npm run dev</code> — see MERN_SETUP.md.
+        </div>}
 
         <div className="divider"><span>DEMO ACCESS</span></div>
         <div className="quick-buttons">

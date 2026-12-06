@@ -7,7 +7,18 @@
  * non-2xx response into a thrown Error carrying the server's own message.
  */
 
-const BASE_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:4000'
+/**
+ * No API URL is compiled in by default.
+ *
+ * The GitHub Pages deployment is static: it has no server behind it, so pointing
+ * it at `http://localhost:4000` (which only exists on the developer's own
+ * machine) produced a page that rendered but could never sign anyone in. Leaving
+ * this empty makes the app state that plainly instead of failing mysteriously.
+ */
+const BASE_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? ''
+
+/** True when this build has no API to talk to, e.g. the static Pages site. */
+export const API_CONFIGURED = BASE_URL.length > 0
 
 export class ApiError extends Error {
   status: number
@@ -31,9 +42,14 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
       ...init,
     })
   } catch {
-    // A network failure here almost always means the API is not running, and
-    // "Failed to fetch" tells the user nothing useful.
-    throw new ApiError(0, 'Cannot reach the server. Is the API running?')
+    // "Failed to fetch" tells the user nothing useful, so say which of the two
+    // situations this is: no API in this build at all, or an API that is down.
+    throw new ApiError(
+      0,
+      API_CONFIGURED
+        ? 'Cannot reach the server. Is the API running?'
+        : 'This build has no API attached. See MERN_SETUP.md to run the backend.',
+    )
   }
 
   if (response.status === 204) return undefined as T
