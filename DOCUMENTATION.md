@@ -7,7 +7,7 @@ A single-page web application ("Practicum Desk") for managing the BS Psychology 
 > students can only reach student routes and coordinators only coordinator routes;
 > all records persist and survive a reload. It is **not** an official
 > institutional system: see [Known limitations](#known-limitations), which still
-> lists what is missing (real file storage, email, retention policy).
+> lists what is missing (scalable file storage, email, retention policy).
 
 This document describes the implementation as it exists in the repository and was
 verified against the code. Where a claim could be checked by running something,
@@ -485,9 +485,14 @@ Note that `oxfmt` here runs with no file arguments, so it formats according to i
 
 ## How to test the project
 
-**There is no automated test suite in this repository.** `package.json` has no `test` script, and no test runner (Vitest, Jest, Playwright, Cypress) is installed as a dependency. Do not expect `pnpm test` to work.
+**The front end has no automated tests.** The root `package.json` has no `test`
+script and no front-end runner (Vitest, Jest, Playwright, Cypress) is installed, so
+`pnpm test` at the root will not work.
 
-What you *can* run today:
+**The API does have a suite:** `cd server && npm test` runs 30 tests against an
+in-memory MongoDB, so it needs no database and no configuration.
+
+What else you can run:
 
 | Check | Command | What it validates |
 |---|---|---|
@@ -589,7 +594,7 @@ npm run seed              # creates demo accounts and sample data
 npm run dev               # http://localhost:4000
 ```
 
-`npm test` runs 23 tests against an in-memory MongoDB, so it needs no database.
+`npm test` runs 30 tests against an in-memory MongoDB, so it needs no database.
 
 ---
 
@@ -832,20 +837,26 @@ These are real and current. They are documented rather than hidden.
 
 ### Functionality
 
-1. **No file storage.** An upload records the filename and moves the row to
-   `Pending Review`; the bytes are not stored and cannot be viewed. "View
-   uploaded file" therefore still explains that nothing can be shown.
+1. **File storage is in the database, which does not scale.** Uploaded scans are
+   stored as bytes in a `StoredFile` collection, capped at 10 MB and limited to
+   PDF, PNG and JPEG. That is enough for a class-sized demo and needs no bucket or
+   credentials, but it is not how a real deployment should store documents: the
+   right shape is object storage with only a key in the database. There is also no
+   virus scanning, and the 10 MB limit exists because the bytes travel base64 in
+   the JSON body rather than as a multipart stream.
 2. **No email.** Rejecting a document writes the remark and the audit row, but no
    message is sent. "Reject & notify" notifies nobody outside the app.
-3. **Buttons with no handler**, and their current behaviour:
-   - "Forgot password?" — shows a message saying it is not wired up.
-   - Document templates: "Download PDF" ×2, and the LOI "Compile & Download".
-   - Batch generator: "Generate … PDF" — opens a notice explaining it is not
-     connected. The preview panel is real; the PDF export is not.
-   - Audit logs: "Export audit report" — disabled, with a tooltip.
-   - Post-OJT deliverables **can** now be reviewed: the queue selects every row
-     with status `Pending Review` regardless of phase, which is a fix on the
-     earlier behaviour where only pre-deployment rows were reachable.
+3. **One button with no handler:** "Forgot password?" — it explains that password
+   reset is not wired up. Everything else that used to be dead now works:
+   - Requirement downloads stream the stored document back, and the coordinator's
+     review dialog shows the real scan rather than a mock sheet.
+   - Document templates download as generated PDFs, and the LOI compiles from the
+     fields on screen.
+   - The batch generator lists genuinely eligible students and produces a real
+     endorsement or certificate PDF.
+   - The audit report exports as CSV, honouring the search box.
+   - Post-OJT deliverables **can** be reviewed: the queue selects every row with
+     status `Pending Review` regardless of phase.
 4. **Search boxes on some screens filter client-side only.** Companies, the
    verification queue and the deployment tracker filter the loaded rows in the
    browser; `/api/companies` accepts `?q=` but the UI does not call it per
@@ -864,7 +875,7 @@ These are real and current. They are documented rather than hidden.
    handing out an account.
 
 ### Technical
-9. **The front end has no tests.** The API has 23 (`cd server && npm test`,
+9. **The front end has no tests.** The API has 30 (`cd server && npm test`,
    in-memory MongoDB, no database needed). There is no linter and no CI gate
    beyond install + build.
 10. **No routing.** The URL never changes and there is no deep-linking or
