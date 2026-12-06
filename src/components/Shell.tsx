@@ -76,8 +76,11 @@ export function Shell({ role, onChangeRole, activePage, onChangePage, children }
             onClick={() => goToPage(index)}
             aria-current={activePage === index ? 'page' : undefined}
           >
-            <Icon name={item.icon}/><span>{item.label}</span>
-            {item.count !== undefined && <i>{item.count}</i>}
+            <Icon name={item.icon}/>
+            <span className="nav-text">
+              <span className="nav-label-text">{item.label}</span>
+              {item.count !== undefined && <i>{item.count}</i>}
+            </span>
           </button>,
         )}
       </nav>
