@@ -37,12 +37,32 @@ export async function connect(uri = process.env.MONGODB_URI) {
 
   if (mongoose.connection.readyState === 1) return mongoose.connection
 
-  await mongoose.connect(uri, {
-    serverSelectionTimeoutMS: 10_000,
-    // Keep the pool small: the free Atlas tier allows a limited number of
-    // connections and a school project does not need more.
-    maxPoolSize: 10,
-  })
+  try {
+    await mongoose.connect(uri, {
+      serverSelectionTimeoutMS: 10_000,
+      // Keep the pool small: the free Atlas tier allows a limited number of
+      // connections and a school project does not need more.
+      maxPoolSize: 10,
+    })
+  } catch (error) {
+    /**
+     * A configured-but-unreachable database used to kill the process, which left
+     * the developer staring at `ECONNREFUSED` and no app. Falling back to the
+     * in-memory database keeps the project runnable — a school network that
+     * blocks Atlas SRV lookups is common — while saying clearly what happened so
+     * nobody mistakes the fallback for the real database.
+     */
+    if (process.env.STRICT_DB === 'true' || process.env.NODE_ENV === 'production') throw error
+    console.warn(
+      `\n  Could not reach the configured database:\n    ${String(error.message).split('\n')[0]}\n` +
+      '  Falling back to an in-memory MongoDB for this session.\n' +
+      '  Data will NOT persist. Fix MONGODB_URI in server/.env to use the real one,\n' +
+      '  or set STRICT_DB=true to make this error fatal.\n',
+    )
+    await mongoose.disconnect().catch(() => {})
+    uri = await startMemoryDatabase()
+    await mongoose.connect(uri, { maxPoolSize: 10 })
+  }
   return mongoose.connection
 }
 

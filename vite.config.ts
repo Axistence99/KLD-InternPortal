@@ -40,7 +40,11 @@ react(),
     },
     server: {
       host: process.env.FIGMA_DEV_SERVER_HOST || '0.0.0.0',
-      port: parseInt(process.env.PORT || '8443'),
+      /* `PORT` is the API's variable (server/.env sets PORT=4000). Reading it here
+         meant that once a developer had the API configured, `npm run dev` tried to
+         serve the front end on 4000 as well, hit the API, and fell through to 8443
+         where the API's CORS allowlist rejected it. Front end uses VITE_PORT. */
+      port: parseInt(process.env.VITE_PORT || '5173'),
       strictPort: true,
       allowedHosts: ['.e2b.app'],
       // Tool files are separate from application source and must not trigger preview updates.
@@ -50,7 +54,7 @@ react(),
     },
     preview: {
       host: process.env.FIGMA_DEV_SERVER_HOST || '0.0.0.0',
-      port: parseInt(process.env.PORT || '8443'),
+      port: parseInt(process.env.VITE_PORT || '4173'),
       allowedHosts: ['.e2b.app'],
     },
   }
