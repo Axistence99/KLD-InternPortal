@@ -1,4 +1,4 @@
-name: Deploy to GitHub Pages
+name: Deploy to Netlify
 
 on:
   push:
@@ -7,88 +7,32 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: 'pages'
+  group: 'netlify-production'
   cancel-in-progress: false
 
+# Netlify is the production host. GitHub Actions builds once and uploads dist/
+# with the Netlify CLI, which works from private organization repositories on
+# Netlify's Free plan because Netlify itself is not connected to the Git repo.
+# public/_headers and public/_redirects are copied into dist/ by Vite and are
+# applied by Netlify on every CLI deploy.
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    outputs:
-      pages_build_type: ${{ steps.pages-source.outputs.build_type }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@a8198c4bff370c8506180b035930dea56dbd5288 # v5
-        with:
-          version: 10.34.3
-
-      - name: Setup Node
-        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
-        with:
-          node-version: 22
-          cache: 'pnpm'
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Build production bundle
-        run: pnpm run build
-        env:
-          GITHUB_PAGES: 'true'
-
-      - name: Detect Pages publishing source
-        id: pages-source
-        run: |
-          response=$(curl -fsSL -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
-            "https://api.github.com/repos/${{ github.repository }}/pages" || echo '{}')
-          build_type=$(echo "$response" | python3 -c "import sys,json; print(json.load(sys.stdin).get('build_type') or '')")
-          echo "Pages build_type: ${build_type:-none}"
-          echo "build_type=$build_type" >> "$GITHUB_OUTPUT"
-
-      - name: Configure Pages
-        if: steps.pages-source.outputs.build_type == 'workflow'
-        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
-
-      - name: Upload Pages artifact
-        if: steps.pages-source.outputs.build_type == 'workflow'
-        uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
-        with:
-          path: './dist'
-
   deploy:
-    if: needs.build.outputs.pages_build_type == 'workflow'
+    runs-on: ubuntu-latest
     environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
-    needs: build
-    steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
-
-  # Optional second target. GitHub Pages cannot send response headers, so the
-  # security headers in netlify.toml only take effect on a host that can. This
-  # job is skipped unless NETLIFY_AUTH_TOKEN and NETLIFY_SITE_ID are configured,
-  # so the workflow succeeds unchanged on repositories without them.
-  deploy-netlify:
-    # Independent of the Pages source: Netlify is a separate host, so it should
-    # not be skipped just because Pages is served from a branch.
-    runs-on: ubuntu-latest
-    needs: build
+      name: netlify-production
+      url: ${{ steps.netlify.outputs.deploy_url }}
+    outputs:
+      deploy_url: ${{ steps.netlify.outputs.deploy_url }}
     env:
       NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
       NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
     steps:
       - name: Skip notice
         if: env.NETLIFY_AUTH_TOKEN == '' || env.NETLIFY_SITE_ID == ''
-        run: echo '::notice::Netlify deploy skipped. Set NETLIFY_AUTH_TOKEN and NETLIFY_SITE_ID repository secrets to enable it.' 
+        run: |
+          echo '::notice::Netlify deploy skipped. Set NETLIFY_AUTH_TOKEN and NETLIFY_SITE_ID in Settings > Secrets and variables > Actions to enable production deploys.'
 
       - name: Checkout
         if: env.NETLIFY_AUTH_TOKEN != '' && env.NETLIFY_SITE_ID != ''
@@ -111,19 +55,44 @@ jobs:
         if: env.NETLIFY_AUTH_TOKEN != '' && env.NETLIFY_SITE_ID != ''
         run: pnpm install --frozen-lockfile
 
-      # Deliberately not GITHUB_PAGES: base must stay '/' on Netlify, otherwise
-      # every asset would resolve under /KLD-OJT/. Build output cannot be shared
-      # between jobs, so this job builds its own copy.
-      - name: Build for Netlify
+      # Deliberately not GITHUB_PAGES: base stays '/' so assets resolve from the
+      # Netlify root domain instead of /KLD-OJT/.
+      - name: Build production bundle
         if: env.NETLIFY_AUTH_TOKEN != '' && env.NETLIFY_SITE_ID != ''
         run: pnpm run build
 
+      - name: Verify static assets and host rules
+        if: env.NETLIFY_AUTH_TOKEN != '' && env.NETLIFY_SITE_ID != ''
+        run: |
+          test -f dist/index.html
+          test -f dist/_headers
+          test -f dist/_redirects
+          ! grep -q '/KLD-OJT/' dist/index.html
+          ! grep -q 'version https://git-lfs.github.com/spec/v1' dist/index.html
+
       - name: Deploy to Netlify
         if: env.NETLIFY_AUTH_TOKEN != '' && env.NETLIFY_SITE_ID != ''
+        id: netlify
         run: |
           npx --yes netlify-cli@17.38.1 deploy \
             --dir=dist \
             --site="$NETLIFY_SITE_ID" \
             --auth="$NETLIFY_AUTH_TOKEN" \
             --prod \
-            --message "Deployed from ${GITHUB_SHA:0:7}"
+            --json \
+            --message "Deployed from ${GITHUB_SHA:0:7}" > netlify-deploy.json
+
+          node -e '
+            const fs = require("node:fs");
+            const raw = fs.readFileSync("netlify-deploy.json", "utf8");
+            const data = JSON.parse(raw.slice(raw.indexOf("{")));
+            const url = data.deploy_url || data.url || "";
+            console.log("Netlify production URL:", url);
+            if (url) {
+              fs.appendFileSync(process.env.GITHUB_OUTPUT, `deploy_url=${url}\n`);
+              fs.appendFileSync(
+                process.env.GITHUB_STEP_SUMMARY,
+                `## Netlify production deploy\n\n- Live URL: ${url}\n- Commit: \`${process.env.GITHUB_SHA}\`\n`
+              );
+            }
+          '

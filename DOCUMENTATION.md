@@ -44,7 +44,7 @@ KLD-OJT is a **client-side only** React application. A single page holds three t
 
 Navigation is an integer index (`active: number`) into a per-role array of page definitions — there is no router and no URL changes between screens.
 
-The app is built from a Figma Make scaffold and is deployed to GitHub Pages.
+The app is built from a Figma Make scaffold and is deployed to Netlify from GitHub Actions.
 
 ---
 
@@ -117,7 +117,7 @@ Verified against `package.json` and the installed lockfile.
 
 **Toolchain and CI**
 - Node.js **22** and pnpm **10.34.3**, pinned in `.mise.toml` and in the deploy workflow
-- GitHub Actions for build + GitHub Pages deployment
+- GitHub Actions for build + Netlify production deployment
 
 **Fonts** — **Manrope** (UI) and **Newsreader** (display/headings), **self-hosted** as woff2 under `public/fonts/` and declared in `src/fonts.css` (latin + latin-ext subsets only). No third-party font request is made at runtime.
 
@@ -135,8 +135,8 @@ Verified against `package.json` and the installed lockfile.
 │       ├── deploy.json           { "adapter": "static" }
 │       └── dev, install, format, langserver, deploy, deploy-preview, analyze-routes
 │                                 Shell scripts used by Figma Make
-├── .github/workflows/deploy.yml  CI: build + GitHub Pages deployment
-├── .gitattributes                Git LFS tracking rules (100 patterns)
+├── .github/workflows/deploy.yml  CI: build + Netlify deployment
+├── .gitattributes                LF line endings; web assets kept in plain Git (-filter)
 ├── .gitignore
 ├── .mise.toml                    node = "22", npm:pnpm = "10.34.3"
 ├── AGENTS.md                     Agent/dev guide for the Figma Make scaffold
@@ -153,7 +153,7 @@ Verified against `package.json` and the installed lockfile.
 │   ├── campus-1600.jpg           Login background photo, 1600 px
 │   ├── campus-1200.jpg           Login background photo, 1200 px
 │   └── campus-800.jpg            Login background photo, 800 px
-│   └── .nojekyll                 Keeps GitHub Pages from ignoring _-prefixed files
+│   └── .nojekyll                 Legacy GitHub Pages marker (unused on Netlify)
 └── src/
     ├── main.tsx                  React entrypoint (StrictMode)
     ├── App.tsx                   Root: owns the three pieces of app state, picks the portal
@@ -376,10 +376,8 @@ The app itself reads **no** environment variables (`import.meta.env.*` appears n
 
 | Name | Used in | Purpose |
 |---|---|---|
-| `GITHUB_TOKEN` | `deploy.yml` | Reads the repository's Pages configuration from the GitHub API to detect `build_type` |
-| `github.repository` | `deploy.yml` | Repository slug for that API call |
-| `NETLIFY_AUTH_TOKEN` | `deploy.yml` | Optional. Enables the `deploy-netlify` job. Store as a repository **secret**, never in a file. |
-| `NETLIFY_SITE_ID` | `deploy.yml` | Optional. Netlify site to deploy to. Store as a repository secret. |
+| `NETLIFY_AUTH_TOKEN` | `deploy.yml` | Required for production deploys. Netlify personal access token. Store as a repository **secret**, never in a file. |
+| `NETLIFY_SITE_ID` | `deploy.yml` | Required for production deploys. Netlify site API ID. Store as a repository secret. |
 
 No `.env` file is read. `.gitignore` excludes `.env*` for future use.
 
@@ -452,9 +450,9 @@ pnpm build          # vite build → dist/
 - Last measured bundle: **≈250 kB JS (≈74 kB gzip)** and **≈60 kB CSS (≈14 kB gzip)**.
 - `build.minify` is off and **inline sourcemaps** are emitted only when `mode === 'development'`; a normal build is minified with no sourcemaps.
 - `dist/` is git-ignored and must not be committed.
-- GitHub Pages build (what CI runs):
+- Netlify production build (what CI runs; `GITHUB_PAGES` is unset so `base` is `/`):
   ```bash
-  GITHUB_PAGES=true pnpm build
+  pnpm build
   ```
 - Figma Make deploy builds: `.figma/make/deploy` (normal) and `.figma/make/deploy-preview` (`pnpm run build --mode development`, i.e. with sourcemaps).
 
@@ -562,25 +560,20 @@ Documents not in the map fall through unchanged. Any real backend must preserve 
 
 ## Deployment
 
-### GitHub Pages (implemented)
+### Netlify (production)
 
-Workflow: `.github/workflows/deploy.yml`, named **Deploy to GitHub Pages**.
+Workflow: `.github/workflows/deploy.yml`, named **Deploy to Netlify**.
 
 - **Triggers:** push to `main`, or manual `workflow_dispatch`
-- **Permissions:** `contents: read`, `pages: write`, `id-token: write`; concurrency group `pages`
-- **Build job:** checkout → setup pnpm 10.34.3 → setup Node 22 with pnpm cache → `pnpm install --frozen-lockfile` → `pnpm run build` with `GITHUB_PAGES=true` → **detect the repo's Pages publishing source** by calling `GET /repos/{repo}/pages` with `GITHUB_TOKEN`
-- **Conditional behaviour:** if the detected `build_type` is `workflow`, it configures Pages and uploads `./dist` as the artifact, and the `deploy` job runs `actions/deploy-pages@v5`. Otherwise the Pages steps are skipped and the `deploy` job does not run.
-- **`deploy-netlify` job** (optional): Checkout → Setup pnpm → Setup Node → install → build →
-  `netlify deploy --prod`. Every step is gated on `NETLIFY_AUTH_TOKEN` and `NETLIFY_SITE_ID`;
-  without those secrets it logs a notice and exits. This is the only path to real response
-  headers, since Pages cannot send them.
-- **`public/.nojekyll`** is present so Pages does not strip underscore-prefixed paths.
+- **Permissions:** `contents: read` only; concurrency group `netlify-production` (`cancel-in-progress: false` so an older run never overwrites a newer deploy)
+- **Job (`deploy`):** checkout → setup pnpm 10.34.3 → setup Node 22 with pnpm cache → `pnpm install --frozen-lockfile` → `pnpm run build` (`GITHUB_PAGES` unset, so `base` is `/`) → verify `dist/index.html`, `dist/_headers`, `dist/_redirects` and check for `/KLD-OJT/` subpaths or LFS pointers → `netlify-cli@17.38.1 deploy --dir=dist --prod --json`
+- **Secrets gate:** every step after the notice is gated on `NETLIFY_AUTH_TOKEN` and `NETLIFY_SITE_ID`; without them the job logs a notice and exits cleanly.
+- **Private-repo fit:** GitHub Actions builds and uploads `dist/` via the Netlify CLI, so Netlify does not need Git access to this private GitHub organization repository (which Netlify's Free plan excludes). Create the Netlify site as a manual-deploy site.
+- **Deployment record:** the parsed production URL is written to the job summary and to the `netlify-production` GitHub environment (`url`), so it appears in the repository's **Deployments** panel.
 
-**Practical consequence:** the workflow deploys only when *Settings → Pages → Source* is set to **GitHub Actions**. This repository was originally on a branch source (`gh-pages`), so pushes to `main` built and verified but did not publish; the source was switched to GitHub Actions on 2026-12-06.
+All actions are pinned to full commit SHAs: `checkout@v5`, `setup-node@v5`, `pnpm/action-setup@v5`.
 
-All actions are pinned to full commit SHAs: `checkout@v5`, `setup-node@v5`, `pnpm/action-setup@v5`, `configure-pages@v6`, `upload-pages-artifact@v4`, `deploy-pages@v5`.
-
-Live site: `https://world-dash-two.github.io/KLD-OJT/`
+**Historical note:** the site previously ran on GitHub Pages (`https://world-dash-two.github.io/KLD-OJT/`, first via legacy `gh-pages` branch mode, then Actions mode from 2026-12-06). When the repository was made private on GitHub Free for organizations, GitHub Pages was disabled (HTTP 404) and hosting moved to Netlify.
 
 ### Base path
 
@@ -589,16 +582,17 @@ Live site: `https://world-dash-two.github.io/KLD-OJT/`
 - else `GITHUB_PAGES=true` and a repo name not ending in `.github.io` → `/<repo-name>/`
 - else → `/`
 
-Because assets are absolute under `/KLD-OJT/`, a plain `pnpm build` **cannot** be served from a subdirectory — use `GITHUB_PAGES=true pnpm build` for Pages.
+On Netlify, `base` is `/`, so `index.html` references `/assets/...` and `${BASE_URL}kld-seal.png` resolves to `/kld-seal.png`. A plain `pnpm build` **cannot** be served from a subdirectory.
 
-### Netlify (optional, enables real security headers)
+### Security headers on Netlify
 
-GitHub Pages cannot send response headers. This repository ships `netlify.toml` with a full
-header set (CSP with `frame-ancestors 'none'`, `X-Frame-Options`, `X-Content-Type-Options`,
-`Referrer-Policy`, `Permissions-Policy`). The `deploy-netlify` job in `deploy.yml` deploys
-`dist/` there automatically once the `NETLIFY_AUTH_TOKEN` and `NETLIFY_SITE_ID` repository
-secrets exist; without them the job logs a notice and is skipped. `public/_headers` and
-`public/_redirects` cover hosts that use that convention instead.
+Netlify sends real response headers: `public/_headers` ships CSP with `frame-ancestors 'none'`,
+`X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, COOP/CORP,
+and immutable caching for `/assets/*`; `public/_redirects` serves `index.html` with status 200 for
+unknown paths. Vite copies both into `dist/`, and Netlify applies them on `--dir=dist` CLI deploys.
+`netlify.toml` mirrors the same rules (plus `NODE_VERSION=22` and `PNPM_VERSION=10.34.3`) in case
+Netlify Git builds are ever used; keep `public/_headers`, `netlify.toml`, and the `<meta>` CSP in
+`vite.config.ts` in sync.
 
 ### Figma Make
 
@@ -788,5 +782,5 @@ These are real and current. They are documented rather than hidden.
 12. **CSS duplication.** Two `@media print` blocks (lines ~56 and ~120), two `max-width:700px` blocks (54, 55) and two `max-width:800px` blocks (52, 118); the later one silently wins.
 13. **Dead font declaration — resolved.** `:root` now names `'Manrope'`, the font that is actually loaded.
 14. **Dead config field.** `accessibility.ignoreReducedMotion` in `.figma/make/site.json` is not read by any code.
-15. **Git LFS coverage is broader than the repo needs** (100 patterns for one PNG). Safe today because the tracked file is committed normally, but a future binary commit will create LFS pointers that break builds in environments without LFS.
-16. **Repository `README.md` is stale**: it states that every push to `main` deploys via `deploy.yml`, which is only true when the Pages source is set to GitHub Actions (see [Deployment](#deployment)).
+15. **Git LFS — resolved.** A blanket 100-pattern LFS template briefly turned 20 images/fonts into 131-byte LFS pointers (`b4a5431`); `f927d33` replaced it with plain-Git `-filter` binary rules for web assets and restored real bytes. Do not run `git lfs migrate` on `public/`.
+16. **Production URL is public by default.** Making the GitHub repository private hides source code, not the deployed Netlify site; Netlify password protection requires a paid plan (use Cloudflare Access or real backend auth if visitor gating is needed).

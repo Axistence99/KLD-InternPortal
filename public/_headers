@@ -1,6 +1,7 @@
-# Cloudflare Pages header rules (also read by hosts that support the _headers
-# convention). GitHub Pages ignores this file; it cannot send headers at all,
-# which is why the CSP also ships as a <meta> tag injected by vite.config.ts.
+# Netlify and Cloudflare Pages header rules. Vite copies this file to
+# dist/_headers; Netlify applies it on every `netlify deploy --dir=dist` run
+# from GitHub Actions. The CSP also ships as a <meta> tag in vite.config.ts as
+# a fallback for hosts that cannot send headers.
 #
 # Keep this block in sync with netlify.toml and with the meta policy in
 # vite.config.ts (plugin: securityMetaTags).
@@ -10,7 +11,7 @@
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
-  Permissions-Policy: geolocation=(), microphone=(), camera=(), payment=(), usb=()
+  Permissions-Policy: geolocation=(), microphone=(), camera=(), payment=(), usb=(), interest-cohort=()
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Resource-Policy: same-origin
 
