@@ -242,52 +242,45 @@ From then on, every push to `main` on that repository deploys.
 
 ---
 
-## Step B3 — Add four environment variables
+## Step B3 — Add TWO environment variables
 
-On that configuration screen:
+There is a shortcut here worth taking: **you only need two, not four.**
 
-- **Framework Preset:** leave it on **Other**. Do not change it.
-- **Root Directory:** leave it **empty**.
-- **Build and Output Settings:** leave collapsed/untouched. The repository's
-  `vercel.json` already sets them, and typing something here would override it.
+Vercel sets `NODE_ENV=production` itself for production deployments, and this
+server already treats production as strict — it refuses to fall back to a
+throwaway database when `NODE_ENV` is `production`. So `NODE_ENV` and `STRICT_DB`
+are already doing their job without you typing them. Adding them by hand is
+harmless but pointless.
 
-Now find **Environment Variables** and add these four. For each one: type the
-name in the left box, paste the value in the right box, leave all three
-environment checkboxes ticked, then click **Add**.
+1. Left sidebar → **Environment Variables**
+2. Click **Add New** (or the **+** / empty row, depending on the layout)
 
-**1st variable**
+### Variable 1
 
-| Name | Value |
+| Field | Value |
 |---|---|
-| `MONGODB_URI` | the long `mongodb+srv://…` string from Step A3 |
+| **Key** | `MONGODB_URI` |
+| **Value** | your full `mongodb+srv://…` string |
 
-**2nd variable**
+### Variable 2
 
-| Name | Value |
+| Field | Value |
 |---|---|
-| `JWT_SECRET` | the 64 characters below, exactly |
+| **Key** | `JWT_SECRET` |
+| **Value** | paste the 64 characters from the box below |
 
 ```
 P1_wUvtFR2XDzRU4l-6QBwMh0ZaFHuGp86mHK1ZAjggRTf_Bp_6bQMDI-s1MYuY_
 ```
 
-**3rd variable**
+For each one: type the key, paste the value, leave every environment checkbox
+ticked, click **Save**.
 
-| Name | Value |
-|---|---|
-| `NODE_ENV` | `production` |
+3. **You should see:** two rows listed, and anything you set earlier on top.
 
-**4th variable**
-
-| Name | Value |
-|---|---|
-| `STRICT_DB` | `true` |
-
-> The 4th one matters more than it looks. Without it, a database typo makes the
-> server quietly use a temporary database instead of failing — you would see a
-> working site whose data disappears on the next deploy.
-
-**You should see:** four rows listed under Environment Variables.
+> If the box you are typing into looks like a single field with no separate
+> "Key" and "Value" boxes, you pasted both at once. Clear it and use the two
+> separate boxes.
 
 ---
 
