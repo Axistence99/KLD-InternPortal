@@ -22,21 +22,32 @@ is what Pages is.
 
 ## Before you start, three things
 
-1. **Rotate the database password.** `abcd1234` was posted in chat. Atlas →
-   **Database Access** → find the user → **Edit** → **Edit Password** →
-   **Autogenerate** → copy it somewhere safe. You will paste it into Vercel in
-   step 3, never into a file.
+1. **Keep the existing database password, but keep it out of the repo.** It
+   belongs in Vercel's environment settings only. See the note at the end of this
+   section.
 2. **Your Atlas cluster must accept Vercel's addresses.** Atlas → **Network
    Access** → **Add IP Address** → **Allow access from anywhere** → `0.0.0.0/0`.
    Vercel's servers do not have fixed addresses, so a narrow allowlist will
    refuse the connection. Say `Add current IP` as well if you also work locally.
-3. **Have the connection string ready.** Atlas → **Database** → **Connect** →
+3. **Check the database user's role.** Atlas → **Database Access** → the
+   `kld_db` row → its Built-in Role should be *Read and write to any database*,
+   not *Atlas admin*. With the password unchanged, this is what confines the
+   damage if it ever leaks.
+4. **Have the connection string ready.** Atlas → **Database** → **Connect** →
    **Drivers** → copy the string that looks like
    `mongodb+srv://kld_db:<password>@chuu.q8kxuen.mongodb.net/kld-practicum`.
 
    Note the database name before the `?` — it must say `kld-practicum`, not
    `?retryWrites`. If it is missing, add it:
    `.../kld-practicum?retryWrites=true&w=majority`
+
+### A note on the password
+
+It is staying as it is, which is acceptable while the database holds only the
+demo records the app seeds for itself. Before real student data goes in — names,
+student numbers, addresses, contact details — change it. That costs one step
+later: Atlas → Database Access → Edit → Autogenerate, then update `MONGODB_URI`
+in Vercel and redeploy. No code changes.
 
 ---
 

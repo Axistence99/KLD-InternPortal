@@ -14,6 +14,16 @@ Do them in order. Each step tells you what you should see before you move on.
 
 # PART A — Atlas (the database)
 
+You are not changing the password, so there are three jobs here: let Vercel
+connect, copy the connection string, and narrow what that login is allowed to do.
+
+> **The password never goes in a file in this repository.** You will paste it
+> straight into Vercel's settings in Step B3. Anyone reading your GitHub repo —
+> including anyone you share it with — should not be able to reach the database
+> with it.
+
+---
+
 ## Step A1 — Sign in
 
 1. Open **https://cloud.mongodb.com**
@@ -22,32 +32,15 @@ Do them in order. Each step tells you what you should see before you move on.
    **Chuu** (or `Cluster0`).
 
 > Not sure which cluster? The one that already has your students in it. If you
-> have two, use the one whose name you recognise as the working one.
+> have two, use the one you recognise as the working one.
 
 ---
 
-## Step A2 — Change the password
-
-The old password `abcd1234` was typed into a chat, so treat it as public.
-
-1. In the left sidebar, click **Security** → **Database Access**
-2. Find the user `kld_db` in the list
-3. Click **Edit** on the right of that row
-4. Click **Edit Password**
-5. Click **Autogenerate Secure Password**
-6. Click **Copy** — paste it into Notepad and **keep it**
-
-   The password will contain letters, numbers and symbols. Copy it exactly; a
-   missing character is the single most common cause of a failed deployment.
-7. Click **Update User**
-8. **You should see:** a green banner saying the user was updated.
-
----
-
-## Step A3 — Let Vercel connect
+## Step A2 — Let Vercel connect
 
 Vercel's servers do not have fixed addresses, so an allowlist that names only
-your home IP will refuse them.
+your home IP will refuse them, and sign-in will fail with "could not reach the
+database".
 
 1. Left sidebar → **Security** → **Network Access**
 2. Click **+ Add IP Address**
@@ -57,16 +50,17 @@ your home IP will refuse them.
    0.0.0.0/0
    ```
 
-4. In the description box, type: `Vercel`
+4. In the description, type: `Vercel`
 5. Click **Confirm**
 6. **You should see:** `0.0.0.0/0` in the list, with status *Active*.
 
-> This allows any address to reach the database, which is normal for a deployed
-> app — the password is what protects it, not the address list.
+> This opens the database to any address, which is normal for a deployed app —
+> but it means the login is the only thing guarding your data. Step A4 is what
+> keeps that door as narrow as possible.
 
 ---
 
-## Step A4 — Copy the connection string
+## Step A3 — Copy the connection string
 
 1. Left sidebar → **Deployment** → **Database**
 2. Next to your cluster, click **Connect**
@@ -77,31 +71,68 @@ your home IP will refuse them.
    mongodb+srv://kld_db:<db_password>@chuu.q8kxuen.mongodb.net/?retryWrites=true&w=majority
    ```
 
-5. Click the **copy** button
+5. Click the **copy** button, then paste it into Notepad
 
-6. Open Notepad and paste it. Now edit it by hand, two changes:
+6. Now edit it by hand, two changes:
 
-   **Change 1** — replace `<db_password>` (including the angle brackets) with the
-   password you saved in Step A2.
+   **Change 1** — replace `<db_password>` (with its angle brackets) with the
+   password you already use for `kld_db`. Copy it exactly out of your notes; one
+   wrong character is the most common cause of a failed deployment.
 
    **Change 2** — add the database name `kld-practicum` right after `.net/` and
-   before the `?`. If your string has `.net/?`, it becomes `.net/kld-practicum?`.
+   before the `?`. So `.net/?` becomes `.net/kld-practicum?`.
 
-   The finished string should look like this shape — **your** password, **your**
-   cluster name:
+   The finished string should have this shape — **your** cluster name, **your**
+   password:
 
    ```
-   mongodb+srv://kld_db:YourNewPassword@chuu.q8kxuen.mongodb.net/kld-practicum?retryWrites=true&w=majority
+   mongodb+srv://kld_db:YourPassword@chuu.q8kxuen.mongodb.net/kld-practicum?retryWrites=true&w=majority
    ```
 
 7. Check it once more:
    - does it say `kld-practicum` after `.net/`? ✔
    - is there no `<` or `>` left in it? ✔
-   - does the password have no spaces at either end? ✔
+   - are there no spaces at either end? ✔
 
-Keep this Notepad window open. You need it in Step B3.
+Keep Notepad open — you need it in Step B3.
 
 ---
+
+## Step A4 — Check the database user is not an administrator
+
+Since the password is staying as it is, this is the one step that meaningfully
+limits the damage if it ever leaked. Two minutes.
+
+1. Left sidebar → **Security** → **Database Access**
+2. Find `kld_db` and look at its **Built-in Role** column
+3. **You want to see:** `Read and write to any database`, or better, a role
+   scoped to `kld-practicum` only
+
+4. **If it says `Atlas admin`** — that login can create and drop *any* database
+   in the cluster. Click **Edit**, click the role, change it to
+   **Read and write to any database**, and click **Update User**.
+
+> Why this matters more than usual: `Atlas admin` would let a leaked password
+> wipe the whole cluster. `Read and write` confines it to the data this app
+> actually uses.
+
+5. **You should see:** the role column reading *Read and write to any database*.
+
+---
+
+## About the password
+
+You have chosen to keep the current one, which is fine for what this is right
+now — the only records in it are the demo students the app seeds itself. Two
+things to keep in mind:
+
+- **Do not put real student records in it** until the password is changed. Once
+  real personal data is in there, a password that has been typed into a chat is
+  a data-privacy problem, not just a security one — and this system handles
+  student numbers, addresses and contact details.
+- **Changing it later costs one step:** Atlas → Database Access → Edit →
+  Autogenerate → then update the `MONGODB_URI` value in Vercel and redeploy.
+  Nothing in the code depends on the old password.
 
 # PART B — Vercel (the server)
 
@@ -151,7 +182,7 @@ environment checkboxes ticked, then click **Add**.
 
 | Name | Value |
 |---|---|
-| `MONGODB_URI` | the long `mongodb+srv://…` string from Step A4 |
+| `MONGODB_URI` | the long `mongodb+srv://…` string from Step A3 |
 
 **2nd variable**
 
