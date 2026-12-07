@@ -25,16 +25,17 @@ is what Pages is.
 1. **Keep the existing database password, but keep it out of the repo.** It
    belongs in Vercel's environment settings only. See the note at the end of this
    section.
-2. **Your Atlas cluster must accept Vercel's addresses.** Atlas → **Network
-   Access** → **Add IP Address** → **Allow access from anywhere** → `0.0.0.0/0`.
+2. **Your Atlas cluster must accept Vercel's addresses.** Atlas → **SECURITY**
+   → **Database & Network Access** → *Network Access* tab → **Add IP Address**
+   → `0.0.0.0/0`.
    Vercel's servers do not have fixed addresses, so a narrow allowlist will
    refuse the connection. Say `Add current IP` as well if you also work locally.
-3. **Check the database user's role.** Atlas → **Database Access** → the
-   `kld_db` row → its Built-in Role should be *Read and write to any database*,
+3. **Check the database user's role.** Atlas → **SECURITY** → **Database &
+   Network Access** → *Database Access* tab → the `kld_db` row → its Built-in Role should be *Read and write to any database*,
    not *Atlas admin*. With the password unchanged, this is what confines the
    damage if it ever leaks.
-4. **Have the connection string ready.** Atlas → **Database** → **Connect** →
-   **Drivers** → copy the string that looks like
+4. **Have the connection string ready.** Atlas → **DATABASE** → **Clusters** →
+   **Connect** → **Drivers** → copy the string that looks like
    `mongodb+srv://kld_db:<password>@chuu.q8kxuen.mongodb.net/kld-practicum`.
 
    Note the database name before the `?` — it must say `kld-practicum`, not
@@ -46,8 +47,9 @@ is what Pages is.
 It is staying as it is, which is acceptable while the database holds only the
 demo records the app seeds for itself. Before real student data goes in — names,
 student numbers, addresses, contact details — change it. That costs one step
-later: Atlas → Database Access → Edit → Autogenerate, then update `MONGODB_URI`
-in Vercel and redeploy. No code changes.
+later: Atlas → **SECURITY → Database & Network Access** → *Database Access* →
+Edit → Autogenerate, then update `MONGODB_URI` in Vercel and redeploy. No code
+changes.
 
 ---
 
@@ -131,7 +133,7 @@ this order:
 If step 3 fails, the message on screen tells you which half is wrong:
 
 - *"Could not reach the database"* → the `MONGODB_URI` is wrong, or Atlas is
-  still blocking Vercel's address (step 2 of *Before you start*).
+  still blocking Vercel (the `0.0.0.0/0` rule in *Before you start*).
 - *"Request failed with status 500"* → open **Vercel → your project →
   Logs**, and read the first red line. Send me that line.
 

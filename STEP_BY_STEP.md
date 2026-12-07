@@ -28,8 +28,13 @@ connect, copy the connection string, and narrow what that login is allowed to do
 
 1. Open **https://cloud.mongodb.com**
 2. Sign in.
-3. You should land on a page listing your projects, with a cluster named
-   **Chuu** (or `Cluster0`).
+3. In the left sidebar, click **DATABASE** → **Clusters**.
+4. You should see your cluster listed — **Chuu**, or `Cluster0`.
+
+> **The sidebar changed recently.** Older instructions (and older Atlas
+> tutorials) say "Deployment". That section no longer exists. The cluster is
+> under **DATABASE → Clusters**. Network and database users, once two separate
+> pages, are now one page: **SECURITY → Database & Network Access**.
 
 > Not sure which cluster? The one that already has your students in it. If you
 > have two, use the one you recognise as the working one.
@@ -42,17 +47,21 @@ Vercel's servers do not have fixed addresses, so an allowlist that names only
 your home IP will refuse them, and sign-in will fail with "could not reach the
 database".
 
-1. Left sidebar → **Security** → **Network Access**
-2. Click **+ Add IP Address**
-3. In the box, type exactly:
+1. Left sidebar → **SECURITY** → **Database & Network Access**
+2. Click the **Network Access** tab at the top of that page
+
+   *(There is no separate "Network Access" item in the sidebar any more.)*
+
+3. Click **+ Add IP Address**
+4. In the box, type exactly:
 
    ```
    0.0.0.0/0
    ```
 
-4. In the description, type: `Vercel`
-5. Click **Confirm**
-6. **You should see:** `0.0.0.0/0` in the list, with status *Active*.
+5. In the description, type: `Vercel`
+6. Click **Confirm**
+7. **You should see:** `0.0.0.0/0` in the list, with status *Active*.
 
 > This opens the database to any address, which is normal for a deployed app —
 > but it means the login is the only thing guarding your data. Step A4 is what
@@ -62,8 +71,8 @@ database".
 
 ## Step A3 — Copy the connection string
 
-1. Left sidebar → **Deployment** → **Database**
-2. Next to your cluster, click **Connect**
+1. Left sidebar → **DATABASE** → **Clusters**
+2. Next to your cluster name, click the **Connect** button
 3. Choose **Drivers**
 4. You will see a string like:
 
@@ -103,8 +112,9 @@ Keep Notepad open — you need it in Step B3.
 Since the password is staying as it is, this is the one step that meaningfully
 limits the damage if it ever leaked. Two minutes.
 
-1. Left sidebar → **Security** → **Database Access**
-2. Find `kld_db` and look at its **Built-in Role** column
+1. Left sidebar → **SECURITY** → **Database & Network Access**
+2. Click the **Database Access** tab at the top of that page
+3. Find `kld_db` and look at its **Built-in Role** column
 3. **You want to see:** `Read and write to any database`, or better, a role
    scoped to `kld-practicum` only
 
@@ -130,9 +140,10 @@ things to keep in mind:
   real personal data is in there, a password that has been typed into a chat is
   a data-privacy problem, not just a security one — and this system handles
   student numbers, addresses and contact details.
-- **Changing it later costs one step:** Atlas → Database Access → Edit →
-  Autogenerate → then update the `MONGODB_URI` value in Vercel and redeploy.
-  Nothing in the code depends on the old password.
+- **Changing it later costs one step:** Atlas → **SECURITY → Database & Network
+  Access** → *Database Access* tab → **Edit** → **Autogenerate**, then update the
+  `MONGODB_URI` value in Vercel and redeploy. Nothing in the code depends on the
+  old password.
 
 # PART B — Vercel (the server)
 
