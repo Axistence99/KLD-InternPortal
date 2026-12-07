@@ -77,15 +77,20 @@ database".
 4. You will see a string like:
 
    ```
-   mongodb+srv://kld_db:<db_password>@chuu.q8kxuen.mongodb.net/?retryWrites=true&w=majority
+   mongodb+srv://<db-user>:<db_password>@chuu.q8kxuen.mongodb.net/?retryWrites=true&w=majority
    ```
+
+   The username is the one shown on the **Database Access** page from Step A4 —
+   it may be `kld_db`, or something like `jantzenchua_db_user`. The Connect
+   dialog fills the username in for you, so **do not retype it**; only the
+   password part needs your attention.
 
 5. Click the **copy** button, then paste it into Notepad
 
 6. Now edit it by hand, two changes:
 
    **Change 1** — replace `<db_password>` (with its angle brackets) with the
-   password you already use for `kld_db`. Copy it exactly out of your notes; one
+   password you already use for that database user. Copy it exactly out of your notes; one
    wrong character is the most common cause of a failed deployment.
 
    **Change 2** — add the database name `kld-practicum` right after `.net/` and
@@ -95,7 +100,7 @@ database".
    password:
 
    ```
-   mongodb+srv://kld_db:YourPassword@chuu.q8kxuen.mongodb.net/kld-practicum?retryWrites=true&w=majority
+   mongodb+srv://jantzenchua_db_user:YourPassword@chuu.q8kxuen.mongodb.net/kld-practicum?retryWrites=true&w=majority
    ```
 
 7. Check it once more:
@@ -107,26 +112,34 @@ Keep Notepad open — you need it in Step B3.
 
 ---
 
-## Step A4 — Check the database user is not an administrator
+## Step A4 — Remove the administrator role from the database user
 
 Since the password is staying as it is, this is the one step that meaningfully
 limits the damage if it ever leaked. Two minutes.
 
 1. Left sidebar → **SECURITY** → **Database & Network Access**
 2. Click the **Database Access** tab at the top of that page
-3. Find `kld_db` and look at its **Built-in Role** column
-3. **You want to see:** `Read and write to any database`, or better, a role
-   scoped to `kld-practicum` only
+3. Under **MongoDB Roles** you will see something like:
 
-4. **If it says `Atlas admin`** — that login can create and drop *any* database
-   in the cluster. Click **Edit**, click the role, change it to
-   **Read and write to any database**, and click **Update User**.
+   ```
+   atlasAdmin@admin
+   readWrite@Chuu
+   ```
 
-> Why this matters more than usual: `Atlas admin` would let a leaked password
-> wipe the whole cluster. `Read and write` confines it to the data this app
-> actually uses.
+4. **You want to keep only the `readWrite@…` role.** `atlasAdmin@admin` lets that
+   login create and drop *any* database on the cluster. The app never needs it.
+5. Click **EDIT** on that user's row
+6. In the dialog, find the assigned roles list. Remove `atlasAdmin@admin` with
+   the **✕** / bin icon next to it — remove only that one.
+7. Leave `readWrite@…` in place, then click **Update User**
+8. **You should see:** the MongoDB Roles column showing only `readWrite@…`
 
-5. **You should see:** the role column reading *Read and write to any database*.
+The app needs nothing beyond read and write on its own data, so this changes
+nothing about how the system behaves.
+
+> **Careful:** if that row shows *only* `atlasAdmin@admin` with no `readWrite` at
+> all, add the read/write role in the same dialog *before* removing the admin
+> one, or the app will lose access to its database.
 
 ---
 
