@@ -208,6 +208,40 @@ things to keep in mind:
 
 ---
 
+## Step B2b — If the project exists but has no Git repository
+
+You may see a project page saying **No Production Deployment / Your Production
+Domain is not serving traffic**, with a recommendation to **Connect Git
+Repository**. That means the project was created without attaching the code, so
+there is nothing to build. Fix it in this order.
+
+**First, add the environment variables** (Step B3 below). Do it before connecting
+the repository, or the first deployment builds without them and the live site
+fails with a database error.
+
+**Then connect the repository:**
+
+1. Click **Connect Git Repository** on the project page
+2. A list of your GitHub repositories appears
+3. Choose the one that contains this code
+
+If `World-Dash-Two/KLD-OJT` is not in that list, you do not have access to the
+organisation. You do not need it — fork the repository instead:
+
+1. Open **https://github.com/World-Dash-Two/KLD-OJT** (it is public)
+2. Click **Fork** → **Create fork**
+3. Go back to Vercel and refresh the repository list
+4. Choose **zenitychu/KLD-OJT**
+
+Connecting the repository starts a deployment of the `main` branch immediately.
+From then on, every push to `main` on that repository deploys.
+
+> If a previous attempt left an empty repository called `KLD-intern` under your
+> account, do not connect that one. It has no code in it. Delete it on GitHub
+> whenever you like.
+
+---
+
 ## Step B3 — Add four environment variables
 
 On that configuration screen:
