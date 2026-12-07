@@ -10,6 +10,7 @@ import { authRouter } from './routes/auth.js'
 import { certificatesRouter } from './routes/certificates.js'
 import { companiesRouter } from './routes/companies.js'
 import { requirementsRouter } from './routes/requirements.js'
+import { documentsRouter } from './routes/documents.js'
 import { studentsRouter } from './routes/students.js'
 
 export function createApp() {
@@ -92,6 +93,7 @@ export function createApp() {
   app.use('/api/companies', attachUser, companiesRouter)
   app.use('/api/requirements', attachUser, requirementsRouter)
   app.use('/api/certificates', attachUser, certificatesRouter)
+  app.use('/api/documents', attachUser, documentsRouter)
   app.use('/api/activity', attachUser, activityRouter)
   app.use('/api/stats', attachUser, statsRouter)
   app.use('/api/students', attachUser, studentsRouter)

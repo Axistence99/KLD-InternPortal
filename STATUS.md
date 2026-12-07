@@ -55,10 +55,22 @@ bea.dizon@ (all `@kld.edu.ph`).
 - Approving or rejecting writes to the database and to the audit log.
 - Batch generator produces real endorsement and certificate PDFs.
 - Audit report exports as CSV, honouring the search box.
-- Student documents page compiles the letter of intent and the official templates
-  into PDFs.
+- **KLD's four official forms are generated from the office's own templates**
+  (`server/src/documents/`), not from a generic letterhead: Letter of Intent,
+  Endorsement for Internship, Memorandum of Agreement (all sixteen articles plus
+  the notarial acknowledgment) and Letter of Introduction / Intent for
+  Collaboration. Names, dates, hours, program, section and the host-partner
+  officer are filled from the database; whatever the database does not hold prints
+  as a `____________` blank rather than being invented.
+- The student generates only their own Letter of Intent; the three institutional
+  instruments are coordinator-only, because a student who could generate an
+  endorsement or an MoA would have a forgery path.
+- A coordinator can download a draft or *issue* a document. Issuing freezes the
+  exact PDF bytes against the student in `IssuedDocument`, so a later profile edit
+  cannot change what the host partner received, and the download is served from
+  the frozen copy.
 - Company slot reservation is atomic (5 concurrent requests, 1 gets the slot).
-- 30 API tests pass: `cd server && npm test`.
+- 38 API tests pass: `cd server && npm test`.
 
 ## What is honestly still missing
 
@@ -70,9 +82,18 @@ bea.dizon@ (all `@kld.edu.ph`).
    is therefore also unimplemented.
 3. **Files live in MongoDB**, which is fine for a class demo and wrong for real
    volume — object storage is the right shape.
-4. **Seed dates are May 2025**, so a demo taken today shows old dates.
-5. **No retention policy or immutability** on the audit trail.
-6. **The front end has no automated tests.** The API does.
+4. **Some fields on the forms are genuinely blank.** The Dean's signature line on
+   the endorsement and the introduction letter, the optional centre/department
+   line, and the notary's "competent evidence of identity" column are filled in by
+   hand on the real form — the system prints the rule, not a made-up name.
+5. **The MoA is marked DRAFT in the source document** ("for review by the Office of
+   the President and legal counsel"). The generated file reproduces the sixteen
+   articles faithfully but the wording still needs that legal sign-off before it is
+   executed. The screen says so.
+6. **Seed dates** are January–April 2026 for the placed students, with a May 2025
+   completion date on Maria's record from the original prototype.
+7. **No retention policy or immutability** on the audit trail.
+8. **The front end has no automated tests.** The API does.
 
 ## Things that will bite you again
 

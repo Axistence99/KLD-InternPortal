@@ -106,6 +106,40 @@ export type ApiCompany = {
   status: 'ACTIVE' | 'FULL' | 'INACTIVE'
 }
 
+
+export type DocumentSignatory = {
+  name: string
+  position?: string
+  email?: string
+  rule?: boolean
+  caption?: string
+}
+
+export type DocumentBlock = {
+  kind: string
+  text?: string
+  /** Heading lines, or signature entries, depending on `kind`. */
+  lines?: string[] | DocumentSignatory[]
+  items?: string[]
+  rows?: [string, string][]
+  caption?: string
+  label?: string
+}
+
+export type IssuedDocumentRow = {
+  id: string
+  kind: string
+  title: string
+  studentName: string
+  companyName: string | null
+  filename: string
+  size: number
+  issuedByName: string
+  issuedAt: string
+}
+
+export type DocumentTemplate = { id: string; title: string; audience: string }
+
 export type ApiRequirement = {
   id: string
   name: string
@@ -256,6 +290,60 @@ export const api = {
     }
     return response.blob()
   },
+
+
+  /** The institutional document templates this account may generate. */
+  documentTemplates: () =>
+    request<{ templates: DocumentTemplate[] }>('/api/documents/templates'),
+
+  /** Rendered blocks for on-screen review, with placeholders already resolved. */
+  documentPreview: (kind: string, query?: { studentId?: string; companyId?: string }) => {
+    const search = new URLSearchParams()
+    if (query?.studentId) search.set('studentId', query.studentId)
+    if (query?.companyId) search.set('companyId', query.companyId)
+    const suffix = search.toString() ? `?${search}` : ''
+    return request<{ blocks: DocumentBlock[]; title: string }>(`/api/documents/${kind}/preview${suffix}`)
+  },
+
+  /** Downloads a rendered draft without recording it as issued. */
+  documentPdf: async (kind: string, query?: { studentId?: string; companyId?: string }) => {
+    const search = new URLSearchParams()
+    if (query?.studentId) search.set('studentId', query.studentId)
+    if (query?.companyId) search.set('companyId', query.companyId)
+    const suffix = search.toString() ? `?${search}` : ''
+    const response = await fetch(`${BASE_URL}/api/documents/${kind}/pdf${suffix}`, {
+      credentials: 'include',
+    })
+    if (!response.ok) throw new ApiError(response.status, 'Could not render that document.')
+    return response.blob()
+  },
+
+  /** Renders and stores a document; the bytes are frozen at this point. */
+  issueDocument: (kind: string, body: { studentId?: string; companyId?: string }) =>
+    request<{ document: IssuedDocumentRow }>(`/api/documents/${kind}/issue`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  issuedDocuments: (kind?: string) =>
+    request<{ documents: IssuedDocumentRow[] }>(
+      `/api/documents${kind ? `?kind=${encodeURIComponent(kind)}` : ''}`,
+    ),
+
+  issuedDocumentFile: async (id: string): Promise<Blob> => {
+    const response = await fetch(`${BASE_URL}/api/documents/${id}/file`, {
+      credentials: 'include',
+    })
+    if (!response.ok) throw new ApiError(response.status, 'Could not download that document.')
+    return response.blob()
+  },
+
+  /** Fields printed on the generated letters, owned by the student. */
+  saveProfile: (fields: Record<string, string | null>) =>
+    request<{ student: Record<string, unknown> }>('/api/students/me/profile', {
+      method: 'PATCH',
+      body: JSON.stringify(fields),
+    }),
 
   queue: () => request<{ queue: ApiQueueRow[] }>('/api/requirements/queue'),
 

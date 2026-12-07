@@ -76,3 +76,14 @@ export const paginationSchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(50),
 })
+
+/**
+ * Issuing a generated document.
+ *
+ * Both ids are optional: a coordinator may issue an endorsement for the student's
+ * own recorded placement, or name a specific student and company.
+ */
+export const issueDocumentSchema = z.object({
+  studentId: z.string().trim().min(1).optional(),
+  companyId: z.string().trim().min(1).optional(),
+})
