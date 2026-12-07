@@ -64,7 +64,9 @@ export const uploadSchema = z.object({
    */
   contentBase64: z
     .string()
-    .max(14_000_000, 'That file is too large. The limit is 10 MB.')
+    // The route re-checks the decoded size against MAX_UPLOAD_BYTES, which is what
+    // decides the message the student sees; this is only a guard on the string.
+    .max(14_000_000, 'That file is too large for this server.')
     .optional(),
 })
 

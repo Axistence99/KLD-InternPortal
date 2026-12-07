@@ -74,8 +74,11 @@ bea.dizon@ (all `@kld.edu.ph`).
 
 ## What is honestly still missing
 
-1. **The public link cannot sign anyone in.** GitHub Pages serves static files;
-   the Express API is not on the internet. Signing in there returns `405` — which
+1. **The GitHub Pages link cannot sign anyone in**, and never will: Pages serves
+   static files and the system needs a Node process. `DEPLOY_VERCEL.md` is the
+   working alternative — Vercel runs the API and serves the pages from one origin,
+   with Atlas holding the data. On that deployment uploads are capped at 3 MB
+   because Vercel refuses a request body over 4.5 MB. Signing in on Pages returns `405` — which
    is GitHub refusing the POST, not a wrong password. Fixing this means deploying
    `server/` to a host such as Render and pointing the site at it.
 2. **No email.** "Reject & notify" notifies nobody outside the app. Password reset

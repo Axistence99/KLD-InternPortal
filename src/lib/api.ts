@@ -35,6 +35,17 @@ const BASE_URL =
   (import.meta.env.VITE_API_URL as string | undefined) ??
   (import.meta.env.DEV ? 'http://localhost:4000' : '')
 
+/**
+ * How many bytes an upload may be, mirroring the server's own ceiling.
+ *
+ * Vercel caps a function's request body at 4.5 MB, and the bytes travel base64
+ * encoded, so the server lowers its limit to 3 MB there. The browser has to know
+ * the same number: checking locally gives the student an instant, accurate message
+ * instead of a failed upload after the whole file has been sent.
+ */
+export const MAX_UPLOAD_BYTES = 3 * 1024 * 1024
+export const MAX_UPLOAD_MEGABYTES = 3
+
 export class ApiError extends Error {
   status: number
 

@@ -91,3 +91,10 @@ GitHub Pages cannot send custom HTTP response headers, so the Content Security P
 - [DOCUMENTATION.md](./DOCUMENTATION.md) - page behavior, file responsibilities, configuration, and known limitations
 - [SECURITY.md](./SECURITY.md) - security measures, limitations, and how to report an issue
 - [FINAL_AUDIT.md](./FINAL_AUDIT.md) - latest production-readiness audit notes
+
+## Putting it online
+
+`DEPLOY_VERCEL.md` sets up a public address that actually works: Vercel runs the
+Express API and serves the built front end, MongoDB Atlas holds the data, and
+every push to `main` redeploys. GitHub Pages cannot do this — it only serves
+files, so the login screen there has no server to talk to.
