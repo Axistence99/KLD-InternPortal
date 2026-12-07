@@ -15,7 +15,8 @@
     "test": "node --test tests/",
     "demo": "node src/index.js",
     "check-db": "node src/check-db.js",
-    "fix-uri": "node src/fix-uri.js"
+    "fix-uri": "node src/fix-uri.js",
+    "demo:all": "node src/index.js --serve-client"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

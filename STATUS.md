@@ -82,18 +82,22 @@ bea.dizon@ (all `@kld.edu.ph`).
    is therefore also unimplemented.
 3. **Files live in MongoDB**, which is fine for a class demo and wrong for real
    volume — object storage is the right shape.
-4. **Some fields on the forms are genuinely blank.** The Dean's signature line on
+4. **The public Pages link still cannot sign anyone in** — unrelated to the above.
+   Run the whole system from one address with `npm run demo:all` in `server/`
+   after `npm run build`: the Express server then serves the built front end, so
+   the app, the API and the session cookie share one origin.
+5. **Some fields on the forms are genuinely blank.** The Dean's signature line on
    the endorsement and the introduction letter, the optional centre/department
    line, and the notary's "competent evidence of identity" column are filled in by
    hand on the real form — the system prints the rule, not a made-up name.
-5. **The MoA is marked DRAFT in the source document** ("for review by the Office of
+6. **The MoA is marked DRAFT in the source document** ("for review by the Office of
    the President and legal counsel"). The generated file reproduces the sixteen
    articles faithfully but the wording still needs that legal sign-off before it is
    executed. The screen says so.
-6. **Seed dates** are January–April 2026 for the placed students, with a May 2025
+7. **Seed dates** are January–April 2026 for the placed students, with a May 2025
    completion date on Maria's record from the original prototype.
-7. **No retention policy or immutability** on the audit trail.
-8. **The front end has no automated tests.** The API does.
+8. **No retention policy or immutability** on the audit trail.
+9. **The front end has no automated tests.** The API does.
 
 ## Things that will bite you again
 

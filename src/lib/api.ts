@@ -15,15 +15,25 @@
  * machine) produced a page that rendered but could never sign anyone in. Leaving
  * this empty makes the app state that plainly instead of failing mysteriously.
  */
+/**
+ * Where the API lives.
+ *
+ * Three cases, in order:
+ *  1. `VITE_API_URL` is set — the developer pointed the build at a specific host.
+ *  2. A development build with no variable — the API is on this machine, so
+ *     `npm run dev` works with no configuration at all.
+ *  3. Anything else — an empty base, meaning same origin. This is the build the
+ *     Express server hosts itself (`SERVE_CLIENT=1`): the API is on the page's own
+ *     origin, so a relative path is both correct and the only option that keeps
+ *     the session cookie first-party.
+ *
+ * The static GitHub Pages artefact falls into case 3 as well, which is why the
+ * login screen states plainly that signing in cannot work there: no server is
+ * answering `/api` on that host.
+ */
 const BASE_URL =
   (import.meta.env.VITE_API_URL as string | undefined) ??
-  // In development the API is always on this machine, so defaulting to it means
-  // `npm run dev` works with no environment variable at all. A production build
-  // gets no default: that is the static Pages artefact, which has no server.
   (import.meta.env.DEV ? 'http://localhost:4000' : '')
-
-/** True when this build has no API to talk to, e.g. the static Pages site. */
-export const API_CONFIGURED = BASE_URL.length > 0
 
 export class ApiError extends Error {
   status: number
@@ -49,12 +59,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   } catch {
     // "Failed to fetch" tells the user nothing useful, so say which of the two
     // situations this is: no API in this build at all, or an API that is down.
-    throw new ApiError(
-      0,
-      API_CONFIGURED
-        ? 'Cannot reach the server. Is the API running?'
-        : 'This build has no API attached. See MERN_SETUP.md to run the backend.',
-    )
+    throw new ApiError(0, 'Cannot reach the server. Is the API running?')
   }
 
   if (response.status === 204) return undefined as T

@@ -3,6 +3,9 @@ import cookieParser from 'cookie-parser'
 import cors from 'cors'
 import express from 'express'
 import helmet from 'helmet'
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { attachUser } from './auth.js'
 import { connect, isConnected } from './db.js'
 import { activityRouter, statsRouter } from './routes/activity.js'
@@ -12,6 +15,15 @@ import { companiesRouter } from './routes/companies.js'
 import { requirementsRouter } from './routes/requirements.js'
 import { documentsRouter } from './routes/documents.js'
 import { studentsRouter } from './routes/students.js'
+
+/**
+ * Whether to serve the built client from this same process.
+ *
+ * A flag rather than only an environment variable because the documented way to
+ * run this is on Windows PowerShell, where `SERVE_CLIENT=1 node ...` is not valid
+ * syntax. `node src/index.js --serve-client` reads the same on every shell.
+ */
+const servingClient = process.env.SERVE_CLIENT === '1' || process.argv.includes('--serve-client')
 
 export function createApp() {
   const app = express()
@@ -55,11 +67,26 @@ export function createApp() {
     .map(origin => origin.trim())
     .filter(Boolean)
 
+  /**
+   * When this server also serves the client, the app's own origin is legitimate
+   * even though nobody listed it. A browser always sends `Origin` on a POST, so
+   * without this a same-origin sign-in was rejected as cross-origin — the requests
+   * that failed were the ones the CORS middleware was never meant to see.
+   */
+  const ownPort = String(process.env.PORT ?? 4000)
+  const ownOrigin = servingClient ? { port: ownPort } : null
+
   app.use(cors({
     origin(origin, callback) {
       // No Origin header means a same-origin or server-to-server request.
       if (!origin) return callback(null, true)
       if (allowedOrigins.includes(origin)) return callback(null, true)
+      if (ownOrigin) {
+        // Any hostname on our own port, because a proxy in front of this process
+        // (or the sandbox's public address) is a different name for the same app.
+        const matches = origin.match(/^https?:\/\/[^/]+:(\d+)$/)
+        if (matches && matches[1] === ownOrigin.port) return callback(null, true)
+      }
       // localhost and 127.0.0.1 are the same host but different origins, and a
       // browser may use either, so in development accept the pair.
       if (process.env.NODE_ENV !== 'production') {
@@ -68,7 +95,7 @@ export function createApp() {
           return callback(null, true)
         }
       }
-      callback(new Error(`Origin ${origin} is not allowed`))
+      callback(Object.assign(new Error(`Origin ${origin} is not allowed`), { status: 403 }))
     },
     credentials: true,
   }))
@@ -99,6 +126,28 @@ export function createApp() {
   app.use('/api/students', attachUser, studentsRouter)
 
   app.use('/api', (_req, res) => res.status(404).json({ error: 'Unknown endpoint' }))
+
+  /**
+   * Optionally serves the built front end from this same origin.
+   *
+   * Two-origin running (Vite on 5173, API on 4000) is the developer's setup, but it
+   * cannot be opened from anywhere else: `localhost` inside someone's browser is
+   * their own machine, and a cross-origin cookie needs `SameSite=None; Secure`,
+   * which plain http will not accept. Serving `dist` here removes the second
+   * origin entirely — the session cookie is first-party, CORS does not apply, and
+   * one URL is enough to demonstrate the system. Off by default so the existing
+   * two-process workflow and the tests are unchanged.
+   */
+  const staticDir = servingClient
+    ? path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../dist')
+    : null
+  if (staticDir && fs.existsSync(path.join(staticDir, 'index.html'))) {
+    app.use(express.static(staticDir, { index: false, maxAge: '1h' }))
+    // Client-side routing: anything that is not an API call or a real file is the
+    // app shell, so a reload on an inner route still works.
+    app.get('*', (_req, res) => res.sendFile(path.join(staticDir, 'index.html')))
+    console.log(`Serving the built client from ${staticDir}`)
+  }
 
   // Central error handler: never leak a stack trace to the client.
   app.use((error, _req, res, _next) => {
