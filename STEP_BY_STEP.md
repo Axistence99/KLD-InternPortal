@@ -112,34 +112,44 @@ Keep Notepad open — you need it in Step B3.
 
 ---
 
-## Step A4 — Remove the administrator role from the database user
+## Step A4 — Remove the administrator role from the database user (optional)
 
-Since the password is staying as it is, this is the one step that meaningfully
-limits the damage if it ever leaked. Two minutes.
+**This one is optional.** It is hardening, not a requirement — the system deploys
+and works without it. Do it if you have two minutes; skip it if it is getting
+fiddly.
+
+Why it is worth doing: the user currently holds `atlasAdmin`, which can create and
+drop *any* database on the cluster. The app only ever reads and writes its own
+data, so the extra power is pure downside.
 
 1. Left sidebar → **SECURITY** → **Database & Network Access**
-2. Click the **Database Access** tab at the top of that page
-3. Under **MongoDB Roles** you will see something like:
+2. Click the **Database Access** tab
+3. Click **EDIT** on the `jantzenchua_db_user` row
+4. The roles are **not** shown as a list in this dialog. They are folded inside
+   collapsible rows. Find the row labelled:
 
    ```
-   atlasAdmin@admin
-   readWrite@Chuu
+   Built-in Role                    1 SELECTED
    ```
 
-4. **You want to keep only the `readWrite@…` role.** `atlasAdmin@admin` lets that
-   login create and drop *any* database on the cluster. The app never needs it.
-5. Click **EDIT** on that user's row
-6. In the dialog, find the assigned roles list. Remove `atlasAdmin@admin` with
-   the **✕** / bin icon next to it — remove only that one.
-7. Leave `readWrite@…` in place, then click **Update User**
-8. **You should see:** the MongoDB Roles column showing only `readWrite@…`
+5. Click that row to expand it. It contains a dropdown currently set to
+   `atlasAdmin`.
+6. Open the dropdown and choose **Read and write to any database**
+7. Leave **Custom Roles** and **Specific Privileges** exactly as they are
+8. Scroll to the bottom of the dialog and click **Update User**
+9. **You should see:** the MongoDB Roles column now reads `readWrite@…` and no
+   longer `atlasAdmin@admin`
 
-The app needs nothing beyond read and write on its own data, so this changes
-nothing about how the system behaves.
+Do **not** touch **Edit Password** in that dialog unless you want to change it.
 
-> **Careful:** if that row shows *only* `atlasAdmin@admin` with no `readWrite` at
-> all, add the read/write role in the same dialog *before* removing the admin
-> one, or the app will lose access to its database.
+> The dialog title shows `jantzenchua_db_user@admin`. The `@admin` there is the
+> database where the credentials are stored, not a role. `atlasAdmin@admin` in
+> the roles column means "the atlasAdmin role, scoped to admin" — that is the one
+> being replaced.
+
+> **Careful:** the row must keep at least one role that grants read and write. If
+> you end up with no role at all, the app loses access to its database and the
+> live site reports it cannot reach the database.
 
 ---
 
