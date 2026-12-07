@@ -1,0 +1,307 @@
+# Step by step: get it online
+
+Everything is already committed and pushed (`dc3b3ff`). You do not need to touch
+any code. You need to click through about ten minutes of settings.
+
+Two sites are involved:
+
+- **Atlas** (`cloud.mongodb.com`) — where the data lives. 3 short jobs.
+- **Vercel** (`vercel.com`) — where the system runs. 4 short jobs.
+
+Do them in order. Each step tells you what you should see before you move on.
+
+---
+
+# PART A — Atlas (the database)
+
+## Step A1 — Sign in
+
+1. Open **https://cloud.mongodb.com**
+2. Sign in.
+3. You should land on a page listing your projects, with a cluster named
+   **Chuu** (or `Cluster0`).
+
+> Not sure which cluster? The one that already has your students in it. If you
+> have two, use the one whose name you recognise as the working one.
+
+---
+
+## Step A2 — Change the password
+
+The old password `abcd1234` was typed into a chat, so treat it as public.
+
+1. In the left sidebar, click **Security** → **Database Access**
+2. Find the user `kld_db` in the list
+3. Click **Edit** on the right of that row
+4. Click **Edit Password**
+5. Click **Autogenerate Secure Password**
+6. Click **Copy** — paste it into Notepad and **keep it**
+
+   The password will contain letters, numbers and symbols. Copy it exactly; a
+   missing character is the single most common cause of a failed deployment.
+7. Click **Update User**
+8. **You should see:** a green banner saying the user was updated.
+
+---
+
+## Step A3 — Let Vercel connect
+
+Vercel's servers do not have fixed addresses, so an allowlist that names only
+your home IP will refuse them.
+
+1. Left sidebar → **Security** → **Network Access**
+2. Click **+ Add IP Address**
+3. In the box, type exactly:
+
+   ```
+   0.0.0.0/0
+   ```
+
+4. In the description box, type: `Vercel`
+5. Click **Confirm**
+6. **You should see:** `0.0.0.0/0` in the list, with status *Active*.
+
+> This allows any address to reach the database, which is normal for a deployed
+> app — the password is what protects it, not the address list.
+
+---
+
+## Step A4 — Copy the connection string
+
+1. Left sidebar → **Deployment** → **Database**
+2. Next to your cluster, click **Connect**
+3. Choose **Drivers**
+4. You will see a string like:
+
+   ```
+   mongodb+srv://kld_db:<db_password>@chuu.q8kxuen.mongodb.net/?retryWrites=true&w=majority
+   ```
+
+5. Click the **copy** button
+
+6. Open Notepad and paste it. Now edit it by hand, two changes:
+
+   **Change 1** — replace `<db_password>` (including the angle brackets) with the
+   password you saved in Step A2.
+
+   **Change 2** — add the database name `kld-practicum` right after `.net/` and
+   before the `?`. If your string has `.net/?`, it becomes `.net/kld-practicum?`.
+
+   The finished string should look like this shape — **your** password, **your**
+   cluster name:
+
+   ```
+   mongodb+srv://kld_db:YourNewPassword@chuu.q8kxuen.mongodb.net/kld-practicum?retryWrites=true&w=majority
+   ```
+
+7. Check it once more:
+   - does it say `kld-practicum` after `.net/`? ✔
+   - is there no `<` or `>` left in it? ✔
+   - does the password have no spaces at either end? ✔
+
+Keep this Notepad window open. You need it in Step B3.
+
+---
+
+# PART B — Vercel (the server)
+
+## Step B1 — Sign up with GitHub
+
+1. Open **https://vercel.com/signup**
+2. Click **Continue with GitHub**
+3. Sign in to GitHub if it asks
+4. Click **Authorize Vercel**
+5. If it asks you to choose a plan, pick **Hobby** (free)
+6. **You should see:** a dashboard saying you have no projects yet.
+7. If it asks for a team name, any name is fine.
+
+---
+
+## Step B2 — Import the repository
+
+1. Click the **Add New…** button, top right
+2. Choose **Project**
+3. Under *Import Git Repository*, look for **World-Dash-Two/KLD-OJT**
+
+   **If you do not see it:** click **Adjust GitHub App Permissions** → choose
+   **Only select repositories** → tick `KLD-OJT` → click **Install**.
+
+4. Click **Import** next to the repository name
+5. **You should see:** a configuration screen titled *Configure Project*, with
+   a Framework Preset dropdown and an Environment Variables section.
+
+**Stop here and do Step B3 before clicking Deploy.**
+
+---
+
+## Step B3 — Add four environment variables
+
+On that configuration screen:
+
+- **Framework Preset:** leave it on **Other**. Do not change it.
+- **Root Directory:** leave it **empty**.
+- **Build and Output Settings:** leave collapsed/untouched. The repository's
+  `vercel.json` already sets them, and typing something here would override it.
+
+Now find **Environment Variables** and add these four. For each one: type the
+name in the left box, paste the value in the right box, leave all three
+environment checkboxes ticked, then click **Add**.
+
+**1st variable**
+
+| Name | Value |
+|---|---|
+| `MONGODB_URI` | the long `mongodb+srv://…` string from Step A4 |
+
+**2nd variable**
+
+| Name | Value |
+|---|---|
+| `JWT_SECRET` | the 64 characters below, exactly |
+
+```
+P1_wUvtFR2XDzRU4l-6QBwMh0ZaFHuGp86mHK1ZAjggRTf_Bp_6bQMDI-s1MYuY_
+```
+
+**3rd variable**
+
+| Name | Value |
+|---|---|
+| `NODE_ENV` | `production` |
+
+**4th variable**
+
+| Name | Value |
+|---|---|
+| `STRICT_DB` | `true` |
+
+> The 4th one matters more than it looks. Without it, a database typo makes the
+> server quietly use a temporary database instead of failing — you would see a
+> working site whose data disappears on the next deploy.
+
+**You should see:** four rows listed under Environment Variables.
+
+---
+
+## Step B4 — Deploy
+
+1. Click the big **Deploy** button
+2. Watch the log. It will say *Installing dependencies*, *Building*, then
+   *Deploying*.
+3. Wait — it takes 1–3 minutes the first time.
+4. **You should see:** a screen with confetti and a **Visit** button, plus a URL
+   like `kld-ojt-xxxx.vercel.app`.
+
+**If the build fails**, click **View Build Logs** and read the first red line.
+Copy that line and send it to me. Do not try to fix it by changing settings —
+that usually makes the next error harder to read.
+
+---
+
+# PART C — Check it works
+
+Open the URL Vercel gave you. Go through these six checks **in order**. Each one
+proves a different part; stopping at the first failure tells us exactly what is
+wrong.
+
+## Check 1 — the page loads
+
+- **Expected:** the KLD login screen, gold and green.
+- **If it is blank or 404:** the build produced nothing. Tell me, and include the
+  build log's first red line.
+
+## Check 2 — no "no API" warning
+
+- **Expected:** no grey box under the Sign in button.
+- **If that box says no API is answering:** the function did not deploy. Tell me.
+
+## Check 3 — sign in as a student
+
+1. Email: `maria.santos@kld.edu.ph`
+2. Password: `Student#2025`
+3. Click **Sign In**
+
+- **Expected:** you land in the student workspace with "Maria Clara Santos" in
+  the top right.
+- **If you see "Could not reach the database":** `MONGODB_URI` is wrong, or Step
+  A3 was skipped. Re-check the string for a missing password or missing
+  `kld-practicum`.
+- **If you see "Request failed with status 500":** open Vercel → your project →
+  **Logs**, copy the first red line, send it to me.
+
+## Check 4 — reload the page
+
+Press **F5**.
+
+- **Expected:** you stay signed in. This proves the login session works over the
+  real internet, not just on your machine.
+
+## Check 5 — a document renders
+
+1. In the top menu, click **OFFICIAL DOCUMENTS**
+2. Look at the preview
+
+- **Expected:** a Letter of Intent with her name, *Bachelor of Science in
+  Psychology*, *4th Year*, Metro Dasmariñas Medical Center, 400 hours, and the
+  dates *12 January 2026 to 24 April 2026*.
+
+## Check 6 — the coordinator side
+
+1. Click the arrow at the far top right to sign out
+2. Sign in: `coordinator@kld.edu.ph` / `Coordinator#2025`
+3. Top menu → **INSTITUTIONAL DOCUMENTS**
+4. Click the **Memorandum of Agreement** tab
+5. Click **Download draft PDF**
+
+- **Expected:** an 8-page PDF opens: 16 articles, signature page, and an
+  acknowledgment page at the end.
+
+If all six pass, the system is live. Send me the URL and I will look at it
+myself.
+
+---
+
+# Part D — from now on
+
+Nothing to configure. Every push deploys itself:
+
+- Push to `main` → the live site updates in about 2 minutes.
+- Push to `chua` → Vercel gives you a separate preview URL for that branch, so
+  you can check a change before it goes live.
+
+In PowerShell, from the `KLD-OJT` folder:
+
+```powershell
+git add .
+git commit -m "what you changed"
+git push
+```
+
+---
+
+# Three things to know about the live version
+
+These are limits of the host, not unfinished work:
+
+1. **Uploads are capped at 3 MB online** (10 MB on your own machine). Vercel
+   refuses any request over 4.5 MB, and file data grows about a third on the way
+   in. The upload screen says "Maximum 3 MB" so no one discovers it by failing.
+2. **The first visit after a quiet spell takes a few seconds.** The function
+   sleeps when unused and wakes on the next request. Normal.
+3. **People can sign in with the demo passwords.** `Student#2025` and
+   `Coordinator#2025` are printed in the guide and were seeded into the
+   database. That is fine while you are demonstrating it; before real students
+   use it, you want those changed and the seed disabled in production. Say the
+   word and I will do that.
+
+---
+
+# If something goes wrong
+
+| What you see | What it means | What to do |
+|---|---|---|
+| Build fails on Vercel | usually a dependency or config problem | send me the first red line of the log |
+| "Could not reach the database" | wrong `MONGODB_URI` or blocked IP | redo Steps A3 and A4 |
+| "Request failed with status 500" | server error inside a route | send me the first red line in Vercel → Logs |
+| Login says wrong password | the database was seeded with different demo values | tell me, I will check the seed |
+| Page loads, then everything 404s | the deployment produced no files | send me the build log |

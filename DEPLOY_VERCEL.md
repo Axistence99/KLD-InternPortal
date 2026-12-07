@@ -1,5 +1,7 @@
 # Putting the system online
 
+> Looking for the walkthrough with every click spelled out? Use **STEP_BY_STEP.md** — this file is the shorter version.
+
 This puts the whole thing — the pages, the API and the database — on a public
 address, deploying itself from your GitHub repository every time you push.
 
