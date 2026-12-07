@@ -112,44 +112,53 @@ Keep Notepad open — you need it in Step B3.
 
 ---
 
-## Step A4 — Remove the administrator role from the database user (optional)
+## Step A4 — Give the app its own database user (optional, and easier than editing)
 
-**This one is optional.** It is hardening, not a requirement — the system deploys
-and works without it. Do it if you have two minutes; skip it if it is getting
-fiddly.
+**Skip this if the edit dialog will not cooperate.** It is hardening, not a
+requirement: the system deploys and works without it.
 
-Why it is worth doing: the user currently holds `atlasAdmin`, which can create and
-drop *any* database on the cluster. The app only ever reads and writes its own
-data, so the extra power is pure downside.
+There are two ways to do it. The second one avoids the Edit dialog entirely and
+is the one to use if editing feels stuck.
 
-1. Left sidebar → **SECURITY** → **Database & Network Access**
-2. Click the **Database Access** tab
-3. Click **EDIT** on the `jantzenchua_db_user` row
-4. The roles are **not** shown as a list in this dialog. They are folded inside
-   collapsible rows. Find the row labelled:
+### Why bother at all
 
-   ```
-   Built-in Role                    1 SELECTED
-   ```
+The existing user holds `atlasAdmin`, which can create and drop *any* database on
+the cluster. The app only ever reads and writes its own data, so the extra power
+is pure downside.
 
-5. Click that row to expand it. It contains a dropdown currently set to
-   `atlasAdmin`.
-6. Open the dropdown and choose **Read and write to any database**
-7. Leave **Custom Roles** and **Specific Privileges** exactly as they are
-8. Scroll to the bottom of the dialog and click **Update User**
-9. **You should see:** the MongoDB Roles column now reads `readWrite@…` and no
-   longer `atlasAdmin@admin`
+### Option 1 — edit the existing user
 
-Do **not** touch **Edit Password** in that dialog unless you want to change it.
+1. **SECURITY** → **Database & Network Access** → **Database Access** tab
+2. **EDIT** on `jantzenchua_db_user`
+3. The roles are folded inside a collapsed row labelled
+   `Built-in Role   1 SELECTED` — click it to expand
+4. Open the dropdown inside it and choose **Read and write to any database**
+5. Scroll down, click **Update User**
 
-> The dialog title shows `jantzenchua_db_user@admin`. The `@admin` there is the
-> database where the credentials are stored, not a role. `atlasAdmin@admin` in
-> the roles column means "the atlasAdmin role, scoped to admin" — that is the one
-> being replaced.
+If you cannot open that row, or the dropdown will not change, stop — use
+Option 2. Do not spend more time on it.
 
-> **Careful:** the row must keep at least one role that grants read and write. If
-> you end up with no role at all, the app loses access to its database and the
-> live site reports it cannot reach the database.
+### Option 2 — add a second user just for the app (recommended)
+
+This leaves the existing user untouched, which means nothing you have already set
+up can break.
+
+1. **SECURITY** → **Database & Network Access** → **Database Access** tab
+2. Click **+ ADD NEW DATABASE USER**
+3. Authentication Method: leave it on **Password**
+4. Username: `kld_app`
+5. Click **Autogenerate Secure Password**, then **Copy** it into Notepad
+6. Expand **Built-in Role**, and choose **Read and write to any database**
+7. Click **Add User**
+8. **You should see:** a second row, `kld_app`, with only `readWrite@…`
+
+Now use **`kld_app`** as the username in the connection string from Step A3, with
+the password you just copied. The old user stays there for your own tools and is
+never referenced by the deployed app.
+
+> Worth noticing: this also means the password that was typed into chat is not
+> the one running in production. You have not changed it — you have simply given
+> the app its own credentials.
 
 ---
 
