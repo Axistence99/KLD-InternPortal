@@ -83,6 +83,7 @@ const userSchema = new Schema(
     /** Set when a student reserves a slot; null until then. */
     company: { type: Schema.Types.ObjectId, ref: 'Company', default: null },
     field: { type: String, default: null },
+    deploymentStatus: { type: String, enum: ['Pre-deployment', 'Deployed', 'Completed'], default: null },
     completedHours: { type: Number, default: 0, min: 0 },
     requiredHours: { type: Number, default: 400, min: 0 },
     completedOn: { type: String, default: null },

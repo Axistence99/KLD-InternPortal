@@ -1,4 +1,5 @@
-import { api } from '../lib/api'
+import { useState } from 'react'
+import { api, ApiError, type DeploymentStatus } from '../lib/api'
 import { useApi } from '../hooks/useApi'
 import { areAllRequirementsVerified, completionPercent, deploymentStatus } from '../lib/documentDisplay'
 import { Badge, Icon } from '../components/primitives'
@@ -6,10 +7,25 @@ import { PageHeading } from '../components/shared'
 
 const TABLE_COLUMNS = ['Student', 'Assigned Company', 'Field of Work', 'Pre-Deployment', 'Practicum Hours', 'Status']
 
-/** Read-only tracker of placement, requirement and hour progress, read from the API. */
+/** Tracker of placement, requirement and hour progress. */
 export function DeploymentPage() {
   const { data, loading, error, reload } = useApi(() => api.students(), [])
   const interns = data?.students ?? []
+  const [savingId, setSavingId] = useState<string | null>(null)
+  const [saveError, setSaveError] = useState<string | null>(null)
+
+  const updateStatus = async (studentId: string, status: DeploymentStatus) => {
+    setSavingId(studentId)
+    setSaveError(null)
+    try {
+      await api.updateDeploymentStatus(studentId, status)
+      await reload()
+    } catch (caught) {
+      setSaveError(caught instanceof ApiError ? caught.message : 'Could not update deployment status. Please try again.')
+    } finally {
+      setSavingId(null)
+    }
+  }
 
   if (error) {
     return <>
@@ -31,13 +47,14 @@ export function DeploymentPage() {
       <select aria-label="Filter by deployment status"><option>All deployment statuses</option></select>
     </div>
 
+    {saveError && <div className="validation error" role="alert">{saveError}</div>}
     <section className="panel table-wrap">
       <table>
         <thead><tr>{TABLE_COLUMNS.map(column => <th key={column}>{column}</th>)}</tr></thead>
         <tbody>
           {interns.map(intern => {
             const requirementsVerified = areAllRequirementsVerified(intern.verifiedRequirements, intern.requiredRequirements)
-            const status = deploymentStatus(intern.completedHours, intern.requiredHours)
+            const status = intern.deploymentStatus ?? deploymentStatus(intern.completedHours, intern.requiredHours).label
             return <tr key={intern.id}>
               <td><b>{intern.name}</b><small>{intern.email}</small></td>
               <td>{intern.company}</td>
@@ -53,7 +70,9 @@ export function DeploymentPage() {
                   <div><i style={{ width: `${completionPercent(intern.completedHours, intern.requiredHours)}%` }}/></div>
                 </div>
               </td>
-              <td><Badge tone={status.tone}>{status.label}</Badge></td>
+              <td><select className="deployment-status-select" aria-label={`Deployment status for ${intern.name}`} value={status} disabled={savingId !== null} onChange={event => void updateStatus(intern.id, event.target.value as DeploymentStatus)}>
+                <option>Pre-deployment</option><option>Deployed</option><option>Completed</option>
+              </select></td>
             </tr>
           })}
         </tbody>

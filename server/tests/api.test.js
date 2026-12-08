@@ -680,3 +680,19 @@ describe('generated documents', () => {
     assert.equal(bad.status, 400)
   })
 })
+
+describe('manual deployment status', () => {
+  it('allows only coordinators to set a valid status without changing hours', async () => {
+    const { agent: student, user } = await signedInStudent('deployment-status-test@kld.edu.ph')
+    const coordinator = await signedInCoordinator('deployment-coord-test@kld.edu.ph')
+    const path = `/api/students/${user.id}/deployment-status`
+    assert.equal((await student.patch(path).send({ status: 'Deployed' })).status, 403)
+    assert.equal((await coordinator.patch(path).send({ status: 'Invalid' })).status, 400)
+    assert.equal((await coordinator.patch('/api/students/invalid/deployment-status').send({ status: 'Deployed' })).status, 400)
+    assert.equal((await coordinator.patch(path).send({ status: 'Completed' })).status, 200)
+    const list = await coordinator.get('/api/students')
+    const row = list.body.students.find(s => s.id === user.id)
+    assert.equal(row.deploymentStatus, 'Completed')
+    assert.equal(row.completedHours, 0)
+  })
+})
