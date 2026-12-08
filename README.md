@@ -1,93 +1,63 @@
-# KLD Practicum Desk (KLD-OJT)
+# KLD Intern Portal
 
-A web portal for the BS Psychology practicum at Kolehiyo ng Lungsod ng Dasmariñas (KLD). It gives students one place to pick a host company, prepare their Letter of Intent, and track requirement submissions, and gives the OJT coordinator a desk for verifying documents, monitoring 400-hour deployment progress, and issuing endorsements and Certificates of Completion.
+A web portal for the BS Psychology practicum at Kolehiyo ng Lungsod ng Dasmariñas (KLD). Students can select a host company and track their requirements; coordinators can review documents, monitor deployment, and issue certificates.
 
-Live site: https://world-dash-two.github.io/KLD-OJT/
+**Vercel site:** https://kld-intern-portal.vercel.app
+**GitHub Pages test site:** https://axistence99.github.io/KLD-InternPortal/ (requires GitHub Pages to be enabled and the Actions deployment to succeed)
 
 ## Current status
 
-This is still a front-end prototype. There is no backend, database, or login server yet. All records come from `src/data/mockData.ts` and React state, so anything you change (reserved slots, re-uploaded files, approvals, issued certificates) resets when you refresh the page.
+The project includes a React frontend, an Express API, and MongoDB storage. Vercel hosts the frontend and API; MongoDB Atlas stores the data. The API uses authenticated sessions rather than relying on frontend-only role switching.
 
-To look around, open the login page and use the **Student** or **Coordinator** buttons under **Demo Access**. You can also switch between screens using the role menu in the header. The sign-in form only checks that the email ends in `@kld.edu.ph`; it does not authenticate a real account.
+GitHub Pages hosts static frontend files only. Its build is configured to call the Vercel API, which accesses MongoDB. For that connection to work, the API must allow the GitHub Pages origin in `CORS_ORIGIN`, and GitHub Pages must be enabled. Browser restrictions on third-party cookies may prevent cross-site sign-in; use the Vercel site if that happens. Pages tests use the same database as the Vercel site and can change its data.
+
+The Vercel API does not automatically seed accounts or demo data. An empty database requires accounts to be provisioned before signing in. Never run the destructive demo seed against a database containing data you want to keep.
 
 ## Requirements
 
 - Node.js 22 (`>=22 <23`)
 - pnpm 10.34.3
+- MongoDB for persistent data (for example, MongoDB Atlas)
 
-Both are pinned in `.mise.toml` and `package.json`. If you use [mise](https://mise.jdx.dev/), run `mise install` in the project folder. Otherwise, with Node 22 installed:
-
-```bash
-corepack enable
-# or: npm install -g pnpm@10.34.3
-```
+Install the frontend dependencies with `pnpm install --frozen-lockfile`. For local API settings, see `server/.env.example` and `MERN_SETUP.md`. Keep `.env` files and credentials out of Git.
 
 ## Running locally
 
 ```bash
-pnpm install
+pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Vite runs on http://localhost:8443 by default (port `8443` is fixed in `vite.config.ts`). To use another port:
-
-```bash
-PORT=5173 pnpm dev
-```
+The Vite frontend defaults to http://localhost:5173; use `VITE_PORT=... pnpm dev` to change the port. Run the API separately from `server/` after configuring its environment. The standalone server can seed an empty database with demo data; use a dedicated local database, not production.
 
 ## Useful commands
 
 ```bash
-pnpm typecheck      # run tsc --noEmit
-pnpm build          # type-check, then output the production build to dist/
-pnpm preview        # serve dist/ locally to check the production build
-pnpm format         # format files with oxfmt
-pnpm format:check   # check formatting without changing files
+pnpm typecheck       # TypeScript checks
+pnpm build           # Type-check and build the frontend into dist/
+pnpm preview         # Preview the frontend build
+pnpm format:check    # Check formatting
+cd server && npm test  # Run the server test suite (install server dependencies first)
 ```
-
-There is no automated test suite yet. Before pushing, at least run `pnpm build` and click through both the student and coordinator desks at desktop and mobile widths.
 
 ## Project structure
 
 ```text
-src/
-  admin/         Coordinator pages (dashboard, companies, verification queue,
-                 deployment tracker, batch generator, COC issuance, audit logs)
-  student/       Student pages (company selection, templates & LOI, requirement uploads)
-  portals/       Login screen
-  components/    Shared layout, role switcher, icons, badges, and feedback notices
-  data/          Mock records used by both desks
-  hooks/         Dialog open/close and keyboard handling
-  lib/           Document display helpers
-  App.tsx        Top-level role state and actions shared across desks
-  types.ts       Shared TypeScript types
-  index.css      Base styles, layout, and responsive rules
-  fonts.css      Self-hosted Manrope and Newsreader @font-face rules
-public/          Static files (KLD seal, campus photos, fonts, _headers, _redirects)
+src/                 React frontend, pages, components and API client
+server/src/          Express API, database models, authentication and routes
+server/tests/        API tests
+api/index.js         Vercel serverless entry point
+public/              Static assets
+.github/workflows/   GitHub Pages deployment workflow
+vercel.json          Vercel build, function, routing and headers configuration
 ```
 
-When referencing files in `public/` from code, prefix them with `import.meta.env.BASE_URL` (for example `` `${import.meta.env.BASE_URL}kld-seal.png` ``). A bare `/kld-seal.png` works locally but breaks on GitHub Pages, where the site lives under `/KLD-OJT/`.
-
-## Working on features
-
-- `main` is the shared branch and deploys automatically. Do day-to-day work on your own branch (for example `ong` or `chua`) and keep it updated from `main` before opening a pull request.
-- `pnpm build` runs TypeScript first, so type errors will fail CI.
-- When merging a pull request into `main`, use a regular merge commit rather than squash merge so each teammate's commits stay credited to their GitHub account on the Contributors page.
+When referencing files in `public/`, use `import.meta.env.BASE_URL` so paths work both at the domain root and under `/KLD-InternPortal/`.
 
 ## Deployment
 
-Pushes to `main` run `.github/workflows/deploy.yml`:
+Pushes to `main` trigger `.github/workflows/deploy.yml`, which builds the GitHub Pages frontend with the repository-specific base path and Vercel API URL. In **Settings → Pages**, select **GitHub Actions** as the source. Check the Actions tab to confirm that the build and deployment completed. The workflow can also be run manually against `main`.
 
-1. Installs dependencies with `pnpm install --frozen-lockfile` on Node 22.
-2. Builds with `GITHUB_PAGES=true`, which sets Vite's `base` to `/KLD-OJT/`.
-3. Deploys `dist/` to GitHub Pages when the repository's Pages source is set to **GitHub Actions** (the current setup).
+The Vercel deployment runs the frontend and API. Configure `MONGODB_URI`, `JWT_SECRET`, `NODE_ENV`, `STRICT_DB`, and `CORS_ORIGIN` in Vercel; never commit secrets. For the current hosts, `CORS_ORIGIN` should include both `https://kld-intern-portal.vercel.app` and `https://axistence99.github.io`, separated by a comma. Redeploy after changing environment variables. The API health endpoint is `/api/health`.
 
-All GitHub Actions are pinned to full commit SHAs.
-
-GitHub Pages cannot send custom HTTP response headers, so the Content Security Policy is injected as a `<meta>` tag in `vite.config.ts`. For a host that supports real headers, `netlify.toml`, `public/_headers`, and `public/_redirects` are already included, and the optional `deploy-netlify` job runs once `NETLIFY_AUTH_TOKEN` and `NETLIFY_SITE_ID` are added as repository secrets. Remember to update the CSP `connect-src` in all of those places if an external API is added later.
-
-## More docs
-
-- [DOCUMENTATION.md](./DOCUMENTATION.md) - page behavior, file responsibilities, configuration, and known limitations
-- [SECURITY.md](./SECURITY.md) - security measures, limitations, and how to report an issue
-- [FINAL_AUDIT.md](./FINAL_AUDIT.md) - latest production-readiness audit notes
+GitHub Pages cannot set custom response headers, so the build injects a Content Security Policy meta tag including the configured API origin. See `DEPLOY_VERCEL.md` and `MERN_SETUP.md` for additional setup details; older documentation may refer to the original repository or prototype.
