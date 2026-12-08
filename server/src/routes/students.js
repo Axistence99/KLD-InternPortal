@@ -2,47 +2,28 @@ import { Router } from 'express'
 import mongoose from 'mongoose'
 import { requireAuth, requireCoordinator } from '../auth.js'
 import { Certificate, Requirement, User } from '../models.js'
+import { certificateEligibility } from '../certificateEligibility.js'
 
 export const studentsRouter = Router()
 
-/**
- * Students who have finished their required hours at a company, which is the
- * eligibility rule for a Certificate of Completion. `certificateIssued` is
- * computed here so the certificate screen does not have to cross-reference two
- * lists on the client.
- */
+/** Eligible students and already issued certificates for the coordinator. */
 studentsRouter.get('/eligible', requireCoordinator, async (_req, res, next) => {
   try {
-    const students = await User.find({
-      role: 'student',
-      company: { $ne: null },
-      $expr: { $gte: ['$completedHours', '$requiredHours'] },
-    })
-      .populate('company', 'name')
-      .sort({ name: 1 })
-      .lean()
-
-    const certificates = await Certificate.find({
-      student: { $in: students.map(student => student._id) },
-    }).select('student').lean()
-    const issuedFor = new Set(certificates.map(certificate => String(certificate.student)))
-
-    res.json({
-      students: students.map(student => ({
-        id: String(student._id),
-        name: student.name,
-        studentId: student.studentId ?? '',
-        company: student.company?.name ?? '',
-        field: student.field ?? '',
-        completed: student.completedOn ?? '',
-        completedHours: student.completedHours,
-        requiredHours: student.requiredHours,
-        certificateIssued: issuedFor.has(String(student._id)),
-      })),
-    })
-  } catch (error) {
-    next(error)
-  }
+    const students = await User.find({ role: 'student' }).populate('company', 'name').sort({ name: 1 }).lean()
+    const certificates = await Certificate.find({ student: { $in: students.map(s => s._id) } }).lean()
+    const issued = new Map(certificates.map(c => [String(c.student), c]))
+    const rows = await Promise.all(students.map(async student => {
+      const cert = issued.get(String(student._id))
+      if (!cert && (await certificateEligibility(student) || !student.field)) return null
+      return {
+        id: String(student._id), name: student.name, studentId: student.studentId ?? '',
+        company: cert?.company ?? student.company?.name ?? '', field: cert?.field ?? student.field ?? '',
+        completed: cert?.completed ?? student.completedOn ?? '', completedHours: student.completedHours,
+        requiredHours: student.requiredHours, certificateIssued: Boolean(cert), issuedAt: cert?.issuedAt ?? null,
+      }
+    }))
+    res.json({ students: rows.filter(Boolean) })
+  } catch (error) { next(error) }
 })
 
 /** Everyone on the deployment tracker, with requirement progress counted. */
@@ -100,6 +81,19 @@ studentsRouter.patch('/:id/deployment-status', requireCoordinator, async (req, r
   } catch (error) {
     next(error)
   }
+})
+
+/** Coordinators record verified practicum hours independently of status. */
+studentsRouter.patch('/:id/hours', requireCoordinator, async (req, res, next) => {
+  try {
+    const hours = req.body?.completedHours
+    if (!mongoose.isValidObjectId(req.params.id) || typeof hours !== 'number' || !Number.isFinite(hours) || hours < 0 || hours > 100000) {
+      return res.status(400).json({ error: 'Enter a valid number of completed hours.' })
+    }
+    const student = await User.findOneAndUpdate({ _id: req.params.id, role: 'student' }, { $set: { completedHours: hours } }, { new: true, runValidators: true }).lean()
+    if (!student) return res.status(404).json({ error: 'Student not found.' })
+    res.json({ completedHours: student.completedHours })
+  } catch (error) { next(error) }
 })
 
 /**

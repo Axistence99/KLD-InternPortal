@@ -22,6 +22,8 @@ export function CertificateGeneratorPage() {
   const [showingIssued, setShowingIssued] = useState(false)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [previewStudent, setPreviewStudent] = useState<CertificateStudent | null>(null)
+  const [previewIssued, setPreviewIssued] = useState(false)
+  const [previewIssuedAt, setPreviewIssuedAt] = useState<string | undefined>()
   const [issuing, setIssuing] = useState(false)
   const [issueMessage, setIssueMessage] = useState('')
 
@@ -61,8 +63,8 @@ export function CertificateGeneratorPage() {
     setSelectedIds(selectAll ? new Set(visibleStudents.map(student => student.id)) : new Set())
   }
 
-  const issueSelectedCertificates = async () => {
-    const ids = [...selectedIds]
+  const issueSelectedCertificates = async (singleId?: string) => {
+    const ids = singleId ? [singleId] : [...selectedIds]
     if (!ids.length || issuing) return
     setIssuing(true)
     setIssueMessage('')
@@ -70,6 +72,8 @@ export function CertificateGeneratorPage() {
       const result = await api.issueCertificates(ids)
       const first = result.issued[0]
       if (first) {
+        setPreviewIssued(true)
+        setPreviewIssuedAt(first.issuedAt)
         setPreviewStudent({
           name: first.studentName, id: first.studentId,
           company: first.company, field: first.field, completed: first.completed,
@@ -90,7 +94,7 @@ export function CertificateGeneratorPage() {
   return <>
     <PageHeading
       title="Certificate of Completion"
-      sub="Issue official COCs only to interns with all required Post-OJT deliverables verified."
+      sub="Release certificates after OJT is marked completed, required hours are reached, and post-OJT documents are verified."
       action={
         <button
           className="btn btn-primary"
@@ -107,7 +111,7 @@ export function CertificateGeneratorPage() {
         <div className="coc-summary-icon"><Icon name="shield"/></div>
         <span>
           <b>Eligible Interns for COC Issuance</b>
-          <small>DTR, Narrative Report, and Supervisor Evaluation have all been verified</small>
+          <small>Completed status, required hours, and verified post-OJT documents</small>
         </span>
       </div>
       <label className="issued-toggle">
@@ -129,13 +133,13 @@ export function CertificateGeneratorPage() {
             const hasIssuedCertificate = showingIssued
             return <tr key={student.id}>
               <td><input type="checkbox" aria-label={`Select ${student.name}`} checked={selectedIds.has(student.id)} onChange={() => toggleStudentSelection(student.id)}/></td>
-              <td><b>{student.name}</b><small>{student.id} · BS Psychology</small></td>
+              <td><b>{student.name}</b><small>{allStudents.find(row => row.id === student.id)?.studentId} · BS Psychology</small></td>
               <td><b>{student.company}</b><small>{student.field}</small></td>
-              <td><b>400 / 400 hours</b><small>Completed {student.completed}</small></td>
+              <td><b>{allStudents.find(row => row.id === student.id)?.completedHours} / {allStudents.find(row => row.id === student.id)?.requiredHours} hours</b><small>{student.completed ? `Completed ${student.completed}` : ''}</small></td>
               <td><Badge tone="emerald"><Icon name="check" size={12}/> All 3 Post-OJT Deliverables Verified — Ready for COC</Badge></td>
               <td><Badge tone={hasIssuedCertificate ? 'emerald' : 'amber'}>{hasIssuedCertificate ? 'COC Issued' : 'Ready to Issue'}</Badge></td>
               <td>
-                <button className="btn btn-small btn-outline" onClick={() => setPreviewStudent(student)}>
+                <button className="btn btn-small btn-outline" onClick={() => { setPreviewStudent(student); setPreviewIssued(showingIssued); setPreviewIssuedAt(allStudents.find(row => row.id === student.id)?.issuedAt ?? undefined) }}>
                   <Icon name="eye"/> {hasIssuedCertificate ? 'Preview COC' : 'Generate & Preview COC'}
                 </button>
               </td>
@@ -156,7 +160,7 @@ export function CertificateGeneratorPage() {
 
     <div className="compliance-note">
       <Icon name="shield"/>
-      <div><b>Controlled certificate issuance</b><span>Each confirmed certificate creates a COC_ISSUED entry in the immutable audit trail and unlocks the student copy.</span></div>
+      <div><b>Controlled certificate issuance</b><span>A certificate is released to the student only after coordinator confirmation.</span></div>
       <Badge tone="emerald">Verified records only</Badge>
     </div>
 
@@ -171,9 +175,10 @@ export function CertificateGeneratorPage() {
 
     {previewStudent && <CertificateModal
       student={previewStudent}
-      issued={true}
+      issued={previewIssued}
+      issuedAt={previewIssuedAt}
       onClose={() => setPreviewStudent(null)}
-      onIssue={() => setPreviewStudent(null)}
+      onIssue={() => { if (previewStudent) void issueSelectedCertificates(previewStudent.id) }}
     />}
   </>
 }

@@ -84,7 +84,7 @@ function toClient(requirement) {
 requirementsRouter.get('/', requireAuth, async (req, res, next) => {
   try {
     const { phase } = req.query
-    const filter = { student: req.user._id }
+    const filter = { student: req.user._id, name: { $ne: 'Certificate of Completion' } }
     if (phase === 'pre' || phase === 'post') filter.phase = phase
 
     const requirements = await Requirement.find(filter).sort({ order: 1 }).lean()

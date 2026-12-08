@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { ApiCertificate } from '../lib/api'
 import { Shell } from '../components/Shell'
 import type { DocumentRecord, Role } from '../types'
 import { CompanySelectionPage } from './CompanySelectionPage'
@@ -23,13 +24,13 @@ const StudentPage = {
  */
 export function StudentPortal({
   onChangeRole, onSignOut, preDeploymentDocuments, postOjtDocuments,
-  certificateIssued, onReload, student,
+  certificate, onReload, student,
 }: {
   onChangeRole: (role: Role) => void
   onSignOut: () => void | Promise<void>
   preDeploymentDocuments: DocumentRecord[]
   postOjtDocuments: DocumentRecord[]
-  certificateIssued: boolean
+  certificate: ApiCertificate | null
   onReload: () => void | Promise<void>
   student: { name: string; studentId: string | null; completedHours: number; requiredHours: number }
 }) {
@@ -45,7 +46,7 @@ export function StudentPortal({
     user={student}
   >
     {activePage === StudentPage.CompanySelection && <CompanySelectionPage onReload={onReload}/>}
-    {activePage === StudentPage.Documents && <DocumentsPage certificateIssued={certificateIssued}/>}
+    {activePage === StudentPage.Documents && <DocumentsPage certificate={certificate}/>}
     {activePage === StudentPage.OfficialDocuments && (
       <DocumentsGeneratorPage role="student" canIssue={false}/>
     )}

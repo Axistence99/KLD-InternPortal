@@ -2,6 +2,8 @@ import { Router } from 'express'
 import { requireAuth, requireCoordinator } from '../auth.js'
 import { Activity, Certificate, User } from '../models.js'
 import { issueCertificatesSchema } from '../validation.js'
+import { certificateEligibility } from '../certificateEligibility.js'
+import mongoose from 'mongoose'
 
 export const certificatesRouter = Router()
 
@@ -37,11 +39,7 @@ certificatesRouter.get('/', requireAuth, requireCoordinator, async (req, res, ne
   }
 })
 
-/**
- * Issuing certificates. A student who has not finished their required hours is
- * refused: the prototype let a coordinator issue a certificate to anyone, which
- * is the "unbacked compliance" problem in a different costume.
- */
+/** Only coordinators can release certificates after all completion checks. */
 certificatesRouter.post('/', requireAuth, requireCoordinator, async (req, res, next) => {
   try {
     const parsed = issueCertificatesSchema.safeParse(req.body)
@@ -53,20 +51,18 @@ certificatesRouter.post('/', requireAuth, requireCoordinator, async (req, res, n
     const skipped = []
 
     for (const studentId of parsed.data.studentIds) {
-      const student = await User.findById(studentId).populate('company', 'name')
-      if (!student) {
+      if (!mongoose.isValidObjectId(studentId)) {
         skipped.push({ studentId, reason: 'Student not found' })
         continue
       }
-      if (!student.company) {
-        skipped.push({ studentId, reason: 'No company assigned' })
+      const student = await User.findById(studentId).populate('company', 'name')
+      const reason = await certificateEligibility(student)
+      if (reason) {
+        skipped.push({ studentId, reason })
         continue
       }
-      if (student.completedHours < student.requiredHours) {
-        skipped.push({
-          studentId,
-          reason: `Only ${student.completedHours} of ${student.requiredHours} hours completed`,
-        })
+      if (!student.field) {
+        skipped.push({ studentId, reason: 'Field of work is required' })
         continue
       }
 
@@ -100,7 +96,7 @@ certificatesRouter.post('/', requireAuth, requireCoordinator, async (req, res, n
       })
     }
 
-    res.status(issued.length > 0 ? 201 : 409).json({ issued, skipped })
+    res.status(issued.length > 0 ? 201 : 409).json({ issued, skipped, ...(issued.length ? {} : { error: skipped[0]?.reason ?? 'No certificates issued' }) })
   } catch (error) {
     next(error)
   }

@@ -1,10 +1,11 @@
-import { CURRENT_STUDENT, INITIAL_LETTER_FIELDS, OFFICIAL_TEMPLATES, type LetterFields } from '../data/mockData'
+import { INITIAL_LETTER_FIELDS, OFFICIAL_TEMPLATES, type LetterFields } from '../data/mockData'
 import { salutationFor } from '../lib/documentDisplay'
 import { useState } from 'react'
 import { buildDocumentPdf } from '../lib/pdf'
 import { downloadTextFile } from '../lib/csv'
 import { useDialog } from '../hooks/useDialog'
 import type { CertificateStudent } from '../types'
+import type { ApiCertificate } from '../lib/api'
 import { Badge, Crest, Icon } from '../components/primitives'
 import { PageHeading } from '../components/shared'
 
@@ -34,9 +35,9 @@ export function CertificateSheet({ student, dateIssued }: { student: Certificate
       <h2>Certificate of Completion</h2>
       <p className="certificate-intro">This Certificate of Completion is awarded to</p>
       <h3>{student.name}</h3>
-      <span className="student-record">{student.id} · Bachelor of Science in Psychology</span>
+      <span className="student-record">{student.id ? `${student.id} · ` : ''}Bachelor of Science in Psychology</span>
       <p className="certificate-citation">
-        for having satisfactorily completed the <b>400-hour On-the-Job Training (OJT) / Practicum requirement</b> at{' '}
+        for having satisfactorily completed the <b>On-the-Job Training (OJT) / Practicum requirement</b> at{' '}
         <b>{student.company}</b>, in fulfillment of the academic and professional requirements prescribed by Kolehiyo ng Lungsod ng Dasmariñas.
       </p>
       <div className="certificate-meta">
@@ -56,9 +57,10 @@ export function CertificateSheet({ student, dateIssued }: { student: Certificate
  * Certificate preview. "Download" is the browser's own print-to-PDF; the printed
  * output is scoped to .certificate-sheet by the @media print rules in index.css.
  */
-export function CertificateModal({ student, issued, onIssue, onClose }: {
+export function CertificateModal({ student, issued, issuedAt, onIssue, onClose }: {
   student: CertificateStudent
   issued: boolean
+  issuedAt?: string
   onIssue?: () => void
   onClose: () => void
 }) {
@@ -78,6 +80,7 @@ export function CertificateModal({ student, issued, onIssue, onClose }: {
           <button className="icon-button" onClick={onClose} aria-label="Close certificate preview"><Icon name="x"/></button>
         </div>
       </div>
+      {!issued && <div role="status" style={{textAlign: 'center', padding: 8}}>DRAFT — not issued</div>}
       <div className="certificate-canvas"><CertificateSheet student={student} dateIssued={dateIssued}/></div>
       <div className="certificate-actions">
         <span><Icon name="shield" size={15}/> No QR codes or digital signatures are used on this certificate.</span>
@@ -128,7 +131,8 @@ function downloadTemplate(name: string) {
   downloadTextFile(`${slug}.pdf`, pdf, 'application/pdf')
 }
 
-export function DocumentsPage({ certificateIssued }: { certificateIssued: boolean }) {
+export function DocumentsPage({ certificate }: { certificate: ApiCertificate | null }) {
+  const certificateIssued = certificate !== null
   const [letterFields, setLetterFields] = useState(INITIAL_LETTER_FIELDS)
   const [certificateOpen, setCertificateOpen] = useState(false)
 
@@ -145,7 +149,7 @@ export function DocumentsPage({ certificateIssued }: { certificateIssued: boolea
         <h2>Certificate of Completion</h2>
         {certificateIssued
           ? <p>Your official certificate has been issued and is ready to preview or download.</p>
-          : <p>Locked — Complete and verify all 3 Post-OJT deliverables (DTR, Narrative Report, Supervisor Evaluation) to unlock your Certificate of Completion.</p>}
+          : <p>Your coordinator can release your certificate after your OJT is marked complete, required hours are reached, and all post-OJT documents are verified.</p>}
       </div>
       <div className="coc-card-actions">
         {certificateIssued
@@ -241,7 +245,7 @@ export function DocumentsPage({ certificateIssued }: { certificateIssued: boolea
       </section>
     </div>
 
-    {certificateOpen && <CertificateModal student={CURRENT_STUDENT} issued onClose={() => setCertificateOpen(false)}/>}
+    {certificateOpen && certificate && <CertificateModal student={{ name: certificate.studentName, id: certificate.studentId, company: certificate.company, field: certificate.field, completed: certificate.completed }} issued issuedAt={certificate.issuedAt} onClose={() => setCertificateOpen(false)}/>}
 
   </>
 }
