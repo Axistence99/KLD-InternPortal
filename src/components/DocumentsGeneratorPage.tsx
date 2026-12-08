@@ -143,11 +143,11 @@ export function DocumentsGeneratorPage({ role, canIssue }: Props) {
   if (error) return <EmptyState icon="file" title="Could not load the templates" body={error}/>
 
   return <>
-    <PageHeading
+    {role === 'coordinator' && <PageHeading
       title="Institutional documents"
       sub="Rendered from live records using the office's own templates."
       action={<Badge tone="emerald">Official wording</Badge>}
-    />
+    />}
 
     <div className="tabs">
       {templates.map(template =>
