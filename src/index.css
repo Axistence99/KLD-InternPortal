@@ -113,7 +113,7 @@ body{background:#f3f0e8}
 .login-shell{grid-template-columns:minmax(520px,58%) 1fr;background:#f3f0e8}
 
 .login-form-side{background:#f3f0e8;padding:90px 5vw 40px;align-items:center}.login-form-side:before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 80% 90%,rgba(201,159,58,.1),transparent 30%);pointer-events:none}
-.login-card{max-width:410px;position:relative;padding-left:28px;border-left:1px solid #c5c2b7}.login-card:before{content:"IDENTITY CHECK";position:absolute;left:-8px;top:0;transform:translateX(-100%) rotate(-90deg);transform-origin:right top;font-size:11px;letter-spacing:.2em;color:#9b9b91}
+.login-card{max-width:410px;position:relative;padding-left:28px;border-left:1px solid #c5c2b7}
 .login-card h2{font-family:'Newsreader',serif;font-size:43px;font-weight:600;line-height:1;letter-spacing:-.045em;margin:11px 0}
 .input-wrap{height:48px;border-radius:2px;border-color:#c9c7bd;background:#faf8f2}.input-wrap:focus-within{border-color:#174d36;box-shadow:3px 3px 0 #c9ac62}.input-wrap.input-error{box-shadow:3px 3px 0 #efb3ba}
 .quick-buttons button{border-radius:2px;background:#f8f5ed;border-color:#cfcdc3;padding:14px}.quick-buttons button:hover{border-color:#174d36;background:#eef3eb;transform:translateY(-1px)}
@@ -121,7 +121,7 @@ body{background:#f3f0e8}
 
 /* Workspace: dark civic rail, editorial canvas. */
 .sidebar{width:258px;background:#123c2b;border-right:0;color:#e7eee9}
-.sidebar:after{content:"KLD";position:absolute;left:22px;bottom:95px;font-family:'Newsreader',serif;font-size:72px;line-height:1;color:rgba(255,255,255,.025);pointer-events:none}
+
 .sidebar-brand{height:82px;border-bottom:1px solid rgba(255,255,255,.12);padding:0 21px}.sidebar-brand .crest{background:#f5edd1;border-color:#c9a142}
 /* The crest's "KLD" is an inline span, so `.sidebar-brand span` above was
    recolouring it to the muted rail grey — giving pale grey text on a cream
@@ -206,9 +206,9 @@ body{background:#f3f0e8}
 /* Workspace content is rearranged into boards rather than a stack of SaaS cards. */
 .content{max-width:1440px}
 .page-heading{min-height:106px;align-items:flex-end}
-.page-heading>div:first-child{display:grid;grid-template-columns:95px 1fr;grid-template-rows:auto auto auto;column-gap:17px}
+.page-heading>div:first-child{display:block}
 .page-number{grid-row:1/4;display:flex;align-items:flex-start;justify-content:flex-end;padding-top:8px;padding-right:17px;border-right:1px solid #b8b5aa;writing-mode:vertical-rl;transform:rotate(180deg)}
-.page-heading .eyebrow,.page-heading h1,.page-heading p{grid-column:2}
+
 .page-heading h1{font-size:42px}
 
 .kpi-grid{grid-template-columns:1.5fr 1.5fr 1fr 1fr;align-items:stretch}
