@@ -131,7 +131,7 @@ export function Shell({
         <button className="mobile-menu" onClick={() => setDrawerOpen(true)} aria-label="Open navigation" aria-expanded={drawerOpen}><Icon name="menu"/></button>
         <div className="crumb"><span>{copy.crumbLabel}</span><i/><b>{activeItem.label}</b></div>
         <div className="header-right">
-          {role === 'student' && <div className="placement-pill"><Icon name="building" size={14}/><span>Placed: <b>Metro Dasmariñas Medical Center</b></span><i/>400 Hrs</div>}
+          {role === 'student' && <div className="placement-pill"><Icon name="building" size={14}/><span>Placed: <b>Metro Dasmariñas Medical Center</b></span></div>}
           <div className="notification-wrap">
             <button className="bell" onClick={() => setNotificationsOpen(!notificationsOpen)} aria-label="Open notifications"><Icon name="bell"/><i/></button>
             {notificationsOpen && <div className="notification-menu">
