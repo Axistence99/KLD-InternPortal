@@ -24,8 +24,9 @@ export function CompanySelectionPage({ onReload }: { onReload?: () => void | Pro
    * filtered here rather than with a round trip per keystroke, because the full
    * list is small and a request per character would be wasteful.
    */
-  const { data, loading, error, reload } = useApi(() => api.companies(), [])
+  const { data, loading, error, reload } = useApi(() => api.companies(), [], { refreshIntervalMs: 15000 })
   const companies = data?.companies ?? []
+  const currentSelection = companyToReserve ? companies.find(company => company.id === companyToReserve.id) : undefined
 
   const closeReservationDialog = () => { setCompanyToReserve(null); setReserveError('') }
   const reservationDialogRef = useDialog(closeReservationDialog)
@@ -56,6 +57,7 @@ export function CompanySelectionPage({ onReload }: { onReload?: () => void | Pro
       await onReload?.()
     } catch (caught) {
       setReserveError(caught instanceof ApiError ? caught.message : 'Could not reserve this slot')
+      if (caught instanceof ApiError && caught.status === 409) void reload()
     } finally {
       setReserving(false)
     }
@@ -92,7 +94,7 @@ export function CompanySelectionPage({ onReload }: { onReload?: () => void | Pro
     {loading && <div className="empty-state" role="status">Loading accredited companies…</div>}
     {error && <div className="success-banner" role="alert">
       <Icon name="x"/>
-      <div><b>Could not load companies</b><span>{error}</span></div>
+      <div><b>Could not refresh companies</b><span>{error} Displayed information may be out of date.</span></div>
       <button className="text-btn" onClick={() => void reload()}>Try again</button>
     </div>}
 
@@ -150,13 +152,14 @@ export function CompanySelectionPage({ onReload }: { onReload?: () => void | Pro
         <p>You are selecting <b>{companyToReserve.name}</b> for your 400-hour practicum.</p>
         <div className="modal-summary">
           <span>Field of work <b>{companyToReserve.field}</b></span>
-          <span>Available after booking <b>{Math.max(0, companyToReserve.available - 1)} slots</b></span>
+          <span>Available after booking <b>{Math.max(0, (currentSelection?.available ?? companyToReserve.available) - 1)} slots</b></span>
         </div>
+        {currentSelection && (currentSelection.status !== 'ACTIVE' || currentSelection.available === 0) && <div className="validation error" role="alert">This site is no longer accepting reservations.</div>}
         {/* A 409 from the server (someone took the last slot) lands here. */}
         {reserveError && <div className="validation error" role="alert">{reserveError}</div>}
         <div className="modal-actions">
           <button className="btn btn-outline" onClick={closeReservationDialog}>Cancel</button>
-          <button className="btn btn-primary" disabled={reserving} onClick={() => void reserveSelectedSlot()}>
+          <button className="btn btn-primary" disabled={reserving || !currentSelection || currentSelection.status !== 'ACTIVE' || currentSelection.available === 0} onClick={() => void reserveSelectedSlot()}>
             {reserving ? 'Reserving…' : 'Confirm & reserve slot'}
           </button>
         </div>
