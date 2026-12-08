@@ -147,7 +147,7 @@ export function Shell({
               )}
             </div>}
           </div>
-          <RoleSwitcher role={role} onChangeRole={onChangeRole}/>
+          {role !== 'student' && <RoleSwitcher role={role} onChangeRole={onChangeRole}/>}
         </div>
       </header>
       <div className="content">{children}</div>
