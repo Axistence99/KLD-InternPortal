@@ -265,7 +265,6 @@ export function RequirementsPage({ preDeploymentDocuments, postOjtDocuments, onR
       <div className="modal-backdrop" onClick={closeReplacementDialog}/>
       <div className="modal replacement-modal" role="dialog" aria-modal="true" aria-labelledby="replacement-title" ref={replacementDialogRef}>
         <button className="modal-x" disabled={uploading} onClick={closeReplacementDialog} aria-label="Close dialog"><Icon name="x"/></button>
-        <div className="modal-icon"><Icon name="upload"/></div>
         <h2 id="replacement-title">{documentBeingReplaced.file ? 'Change your attached file' : 'Upload your document'}</h2>
         <p>
           {documentBeingReplaced.file ? 'Replace the file for ' : 'Attach '}
