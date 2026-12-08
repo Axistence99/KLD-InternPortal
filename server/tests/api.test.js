@@ -398,7 +398,7 @@ describe('certificates', () => {
     const company = await makeCompany({ name: 'Cert Co' })
     const { user } = await signedInStudent('unfinished@kld.edu.ph')
     await User.findByIdAndUpdate(user.id, {
-      company: company._id, field: 'Clinical Support', completedHours: 100, requiredHours: 400,
+      company: company._id, field: 'Clinical Support', deploymentStatus: 'Completed', completedHours: 100, requiredHours: 400,
     })
     const res = await coordinator.post('/api/certificates').send({ studentIds: [user.id] })
     assert.equal(res.status, 409)
@@ -412,10 +412,11 @@ describe('certificates', () => {
     const { agent, user } = await signedInStudent('finished@kld.edu.ph')
     await User.findByIdAndUpdate(user.id, {
       $set: {
-        company: company._id, field: 'Clinical Support', completedHours: 400, requiredHours: 400,
+        company: company._id, field: 'Clinical Support', deploymentStatus: 'Completed', completedHours: 400, requiredHours: 400,
         completedOn: 'May 24, 2025', studentId: '2024-99999',
       },
     })
+    await Requirement.updateMany({ student: user.id, phase: 'post' }, { $set: { status: 'Verified' } })
     const first = await coordinator.post('/api/certificates').send({ studentIds: [user.id] })
     assert.equal(first.status, 201)
     assert.equal(first.body.issued.length, 1)
@@ -700,5 +701,44 @@ describe('manual deployment status', () => {
     const row = list.body.students.find(s => s.id === user.id)
     assert.equal(row.deploymentStatus, 'Completed')
     assert.equal(row.completedHours, 0)
+  })
+})
+
+
+describe('certificate release restrictions', () => {
+  it('requires coordinator, completed status, required hours, and each verified post-OJT document', async () => {
+    const coordinator = await signedInCoordinator('cert-rule-coord@kld.edu.ph')
+    const { agent, user } = await signedInStudent('cert-rule-student@kld.edu.ph')
+    const company = await makeCompany({ name: 'Completion Rules Company' })
+    await User.findByIdAndUpdate(user.id, { company: company._id, field: 'Clinical Support', studentId: 'CERT-RULE-1', completedHours: 400, requiredHours: 400 })
+    const path = '/api/certificates'
+    assert.equal((await agent.post(path).send({ studentIds: [user.id] })).status, 403)
+    let response = await coordinator.post(path).send({ studentIds: [user.id] })
+    assert.equal(response.status, 409)
+    assert.match(response.body.error, /status/)
+    await User.findByIdAndUpdate(user.id, { deploymentStatus: 'Completed', completedHours: 100 })
+    response = await coordinator.post(path).send({ studentIds: [user.id] })
+    assert.equal(response.status, 409)
+    assert.match(response.body.error, /100 of 400/)
+    await User.findByIdAndUpdate(user.id, { completedHours: 400 })
+    await Requirement.updateMany({ student: user.id, phase: 'post', name: { $ne: 'Evaluation Form from Supervisor' } }, { $set: { status: 'Verified' } })
+    response = await coordinator.post(path).send({ studentIds: [user.id] })
+    assert.equal(response.status, 409)
+    assert.match(response.body.error, /post-OJT/)
+    assert.equal((await agent.get('/api/certificates/me')).body.certificate, null)
+    assert.equal((await coordinator.get('/api/students/eligible')).body.students.some(s => s.id === user.id), false)
+    await Requirement.updateOne({ student: user.id, name: 'Evaluation Form from Supervisor' }, { $set: { status: 'Verified' } })
+    assert.equal((await coordinator.get('/api/students/eligible')).body.students.some(s => s.id === user.id), true)
+    assert.equal((await coordinator.post(path).send({ studentIds: [user.id] })).status, 201)
+    assert.ok((await agent.get('/api/certificates/me')).body.certificate)
+  })
+  it('only allows a coordinator to update hours', async () => {
+    const { agent, user } = await signedInStudent('hours-rule-student@kld.edu.ph')
+    const coordinator = await signedInCoordinator('hours-rule-coord@kld.edu.ph')
+    const path = `/api/students/${user.id}/hours`
+    assert.equal((await agent.patch(path).send({ completedHours: 400 })).status, 403)
+    assert.equal((await coordinator.patch(path).send({ completedHours: -1 })).status, 400)
+    assert.equal((await coordinator.patch(path).send({ completedHours: 400 })).status, 200)
+    assert.equal((await User.findById(user.id)).completedHours, 400)
   })
 })

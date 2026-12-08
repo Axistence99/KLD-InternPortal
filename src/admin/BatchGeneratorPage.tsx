@@ -66,7 +66,7 @@ export function BatchGeneratorPage() {
    * happen. Those two dead controls are the point of this rewrite.
    */
   const { data, loading, error } = useApi(() => api.eligibleStudents(), [])
-  const [mode, setMode] = useState<GeneratorMode>('endorsement')
+  const mode: GeneratorMode = 'endorsement'
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [statusNote, setStatusNote] = useState<{ tone: 'ok' | 'error'; message: string } | null>(null)
 
@@ -93,15 +93,6 @@ export function BatchGeneratorPage() {
    * certificate is an individual legal document, so nothing is preselected there:
    * issuing one nobody asked for would be worse than asking for a tick.
    */
-  const eligibleForMode = (target: GeneratorMode) =>
-    target === 'endorsement' ? students.map(student => student.id) : []
-
-  const switchMode = (nextMode: GeneratorMode) => {
-    setMode(nextMode)
-    setSelectedIds(new Set(eligibleForMode(nextMode)))
-    setStatusNote(null)
-  }
-
   const toggleStudent = (id: string) => {
     setSelectedIds(current => {
       const next = new Set(current)
@@ -155,13 +146,8 @@ export function BatchGeneratorPage() {
   return <>
     <PageHeading
       title="Batch document generator"
-      sub="Create formal endorsements and completion certificates from verified intern records."
+      sub="Create formal endorsements from intern records."
     />
-
-    <div className="tabs">
-      <button className={mode === 'endorsement' ? 'active' : ''} onClick={() => switchMode('endorsement')} aria-pressed={mode === 'endorsement'}>{MODE_COPY.endorsement.tabLabel}</button>
-      <button className={mode === 'certificate' ? 'active' : ''} onClick={() => switchMode('certificate')} aria-pressed={mode === 'certificate'}>{MODE_COPY.certificate.tabLabel}</button>
-    </div>
 
     <div className="generator-grid">
       <section className="panel generator-controls">
@@ -190,7 +176,7 @@ export function BatchGeneratorPage() {
         {!students.length && <EmptyState
           icon="users"
           title="Nobody is eligible yet"
-          body="A student appears here once their required hours are complete and every post-OJT deliverable has been verified."
+          body="Eligible students will appear here once their completion records and required documents are verified."
         />}
 
         <button

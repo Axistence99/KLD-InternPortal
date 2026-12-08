@@ -236,6 +236,7 @@ export type ApiEligibleStudent = {
   completedHours: number
   requiredHours: number
   certificateIssued: boolean
+  issuedAt: string | null
 }
 
 export type DeploymentStatus = 'Pre-deployment' | 'Deployed' | 'Completed'
@@ -430,6 +431,9 @@ export const api = {
     request<{ students: ApiEligibleStudent[] }>('/api/students/eligible'),
 
   students: () => request<{ students: ApiTrackerStudent[] }>('/api/students'),
+
+  updateStudentHours: (studentId: string, completedHours: number) =>
+    request<{ completedHours: number }>(`/api/students/${studentId}/hours`, { method: 'PATCH', body: JSON.stringify({ completedHours }) }),
 
   updateDeploymentStatus: (studentId: string, status: DeploymentStatus) =>
     request<{ status: DeploymentStatus }>(`/api/students/${studentId}/deployment-status`, { method: 'PATCH', body: JSON.stringify({ status }) }),

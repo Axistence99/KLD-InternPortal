@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { AdminPortal } from './admin/AdminPortal'
-import { api, ApiError, type ApiRequirement, type SessionUser } from './lib/api'
+import { api, ApiError, type ApiRequirement, type ApiCertificate, type SessionUser } from './lib/api'
 import { Login } from './portals/LoginPage'
 import { StudentPortal } from './student/StudentPortal'
 import type { DocumentRecord, ReviewDecision, Role } from './types'
@@ -31,7 +31,7 @@ export default function App() {
   const [role, setRole] = useState<Role>('login')
   const [preDeploymentDocuments, setPreDeploymentDocuments] = useState<DocumentRecord[]>([])
   const [postOjtDocuments, setPostOjtDocuments] = useState<DocumentRecord[]>([])
-  const [certificateIssued, setCertificateIssued] = useState(false)
+  const [certificate, setCertificate] = useState<ApiCertificate | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
 
   /** Restore an existing session on load. The cookie does the work. */
@@ -63,7 +63,7 @@ export default function App() {
       ])
       setPreDeploymentDocuments(toDocumentRecords(pre.requirements))
       setPostOjtDocuments(toDocumentRecords(post.requirements))
-      setCertificateIssued(certificate.certificate !== null)
+      setCertificate(certificate.certificate)
     } catch (error) {
       setLoadError(error instanceof ApiError ? error.message : 'Could not load your records')
     }
@@ -86,7 +86,7 @@ export default function App() {
     setRole('login')
     setPreDeploymentDocuments([])
     setPostOjtDocuments([])
-    setCertificateIssued(false)
+    setCertificate(null)
   }
 
   /**
@@ -136,7 +136,7 @@ export default function App() {
       onSignOut={signOut}
       preDeploymentDocuments={preDeploymentDocuments}
       postOjtDocuments={postOjtDocuments}
-      certificateIssued={certificateIssued}
+      certificate={certificate}
       onReload={loadStudentData}
       student={session.user}
     />

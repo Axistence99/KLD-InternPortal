@@ -27,6 +27,21 @@ export function DeploymentPage() {
     }
   }
 
+  const updateHours = async (studentId: string, current: number) => {
+    const input = window.prompt('Enter completed practicum hours:', String(current))
+    if (input === null) return
+    const hours = Number(input.trim())
+    if (!input.trim() || !Number.isFinite(hours) || hours < 0 || hours > 100000) {
+      setSaveError('Enter a valid number of completed hours.')
+      return
+    }
+    setSavingId(studentId)
+    setSaveError(null)
+    try { await api.updateStudentHours(studentId, hours); await reload() }
+    catch (caught) { setSaveError(caught instanceof ApiError ? caught.message : 'Could not update hours.') }
+    finally { setSavingId(null) }
+  }
+
   if (error) {
     return <>
       <PageHeading title="Intern deployment tracker" sub="Monitor assigned placements, compliance, and practicum hour progress for all interns."/>
@@ -67,11 +82,12 @@ export function DeploymentPage() {
               </td>
               <td>
                 <div className="hours-cell">
-                  <b>{intern.completedHours} / {intern.requiredHours} hrs</b>
+                  <b>{intern.completedHours} / {intern.requiredHours} hrs</b> <button className="text-btn" disabled={savingId !== null} onClick={() => void updateHours(intern.id, intern.completedHours)} aria-label={`Update completed hours for ${intern.name}`}>Edit</button>
                   <div><i style={{ width: `${completionPercent(intern.completedHours, intern.requiredHours)}%` }}/></div>
                 </div>
               </td>
-              <td><select className="deployment-status-select" aria-label={`Deployment status for ${intern.name}`} value={status} disabled={savingId !== null} onChange={event => void updateStatus(intern.id, event.target.value as DeploymentStatus)}>
+              <td><select className="deployment-status-select" aria-label={`Deployment status for ${intern.name}`} value={intern.deploymentStatus ?? ''} disabled={savingId !== null} onChange={event => void updateStatus(intern.id, event.target.value as DeploymentStatus)}>
+                {!intern.deploymentStatus && <option value="" disabled>Set status (currently {status})</option>}
                 <option>Pre-deployment</option><option>Deployed</option><option>Completed</option>
               </select></td>
             </tr>

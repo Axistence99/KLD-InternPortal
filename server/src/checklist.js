@@ -25,7 +25,6 @@ export const PRE_DEPLOYMENT = [
 export const POST_OJT = [
   'Daily Time Record (DTR)',
   'Accomplishment Report',
-  'Certificate of Completion',
   'Evaluation Form from Supervisor',
 ]
 

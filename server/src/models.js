@@ -214,7 +214,7 @@ const certificateSchema = new Schema(
   {
     student: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     studentName: { type: String, required: true },
-    studentId: { type: String, required: true },
+    studentId: { type: String, default: '' },
     company: { type: String, required: true },
     field: { type: String, required: true },
     completed: { type: String, required: true },
