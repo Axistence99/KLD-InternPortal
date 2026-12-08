@@ -45,8 +45,11 @@ export function DocumentsGeneratorPage({ role, canIssue }: Props) {
       try {
         const { templates: list } = await api.documentTemplates()
         if (cancelled) return
-        setTemplates(list)
-        setActiveKind(current => current ?? list[0]?.id ?? null)
+        const visibleTemplates = role === 'coordinator'
+          ? list.filter(template => template.id !== 'letter-of-intent' && template.id !== 'moa')
+          : list
+        setTemplates(visibleTemplates)
+        setActiveKind(current => visibleTemplates.some(template => template.id === current) ? current : visibleTemplates[0]?.id ?? null)
         if (canIssue) {
           const { students: eligible } = await api.eligibleStudents()
           if (!cancelled) {
@@ -61,7 +64,7 @@ export function DocumentsGeneratorPage({ role, canIssue }: Props) {
       }
     })()
     return () => { cancelled = true }
-  }, [canIssue])
+  }, [canIssue, role])
 
   const query = useMemo(
     () => (role === 'coordinator' && selectedStudentId ? { studentId: selectedStudentId } : undefined),
