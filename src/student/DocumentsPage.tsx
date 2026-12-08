@@ -55,8 +55,7 @@ export function CertificateModal({ student, issued, issuedAt, onIssue, onClose }
   onIssue?: () => void
   onClose: () => void
 }) {
-  // NOTE(review): hard-coded issue date — the API returns issuedAt on the certificate record.
-  const dateIssued = 'May 24, 2025'
+  const dateIssued = issuedAt ? new Date(issuedAt).toLocaleDateString() : 'Not yet issued'
   const dialogRef = useDialog(onClose)
   const printCertificate = () => window.print()
 
