@@ -2,11 +2,8 @@ name: Deploy to GitHub Pages
 
 on:
   push:
-    # `main` is the default branch, but the MERN rewrite lives on `chua`, so a
-    # push to either should publish. Add the branch that has the work; do not
-    # rely on `main` alone, or the deployed site silently stays on the old
-    # prototype while the workflow still reports success.
-    branches: ['main', 'chua']
+    # Publish only the shared production branch.
+    branches: ['main']
   workflow_dispatch:
 
 permissions:
@@ -20,6 +17,7 @@ concurrency:
 
 jobs:
   build:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     outputs:
       pages_build_type: ${{ steps.pages-source.outputs.build_type }}
