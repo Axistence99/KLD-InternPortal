@@ -938,3 +938,6 @@ button:disabled{
 .site-roster-row small{color:#64748b;overflow-wrap:anywhere}
 .site-roster-select{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:13px;margin:14px 0}
 .site-roster-select select{width:100%;min-width:0;padding:10px;border:1px solid var(--border);background:white}
+
+/* Keep dialog titles clear of the close button without decorative icon tiles. */
+.modal h2{padding-right:36px}
