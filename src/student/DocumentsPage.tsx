@@ -185,7 +185,6 @@ export function DocumentsPage({ certificateIssued }: { certificateIssued: boolea
             ><Icon name="download"/> Download PDF</button>
           </div>,
         )}
-        <div className="template-note"><Icon name="shield"/><p><b>Use only current templates.</b><span>These files are approved for AY 2025–2026.</span></p></div>
       </section>
 
       <section className="panel loi-panel">
