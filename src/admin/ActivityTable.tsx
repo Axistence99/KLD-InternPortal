@@ -18,7 +18,7 @@ export function ActivityTable({ compact = false, searchQuery = '', limit }: {
   /** Compact mode shows 3 rows, the full page shows up to 50. */
   limit?: number
 }) {
-  const { data, loading, error } = useApi(() => api.activity(1, compact ? 10 : 50), [compact])
+  const { data, loading, error } = useApi(() => api.activity(1, compact ? 10 : 50), [compact], { refreshIntervalMs: 15000 })
   const allRows: ApiActivityRow[] = data?.activity ?? []
 
   const needle = searchQuery.trim().toLowerCase()

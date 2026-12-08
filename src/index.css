@@ -941,3 +941,5 @@ button:disabled{
 
 /* Keep dialog titles clear of the close button without decorative icon tiles. */
 .modal h2{padding-right:36px}
+
+.dashboard-empty{padding:18px;color:#55605a;font-size:13px}

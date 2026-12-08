@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Shell } from '../components/Shell'
 import { api } from '../lib/api'
+import { useApi } from '../hooks/useApi'
 import type { Role } from '../types'
 import { AdminDashboardPage } from './AdminDashboardPage'
 import { AuditLogsPage } from './AuditLogsPage'
@@ -38,22 +39,9 @@ export function AdminPortal({
   user: { name: string }
 }) {
   const [activePage, setActivePage] = useState<number>(AdminPage.Dashboard)
-  /**
-   * The pending-review badge in the rail. Fetched here rather than in each page so
-   * it stays correct whichever screen the coordinator is looking at.
-   */
-  const [pendingReviews, setPendingReviews] = useState<number | undefined>(undefined)
-
-  useEffect(() => {
-    let cancelled = false
-    api.stats()
-      .then(({ stats }) => {
-        if (cancelled) return
-        setPendingReviews(stats.find(entry => entry.key === 'pending')?.value)
-      })
-      .catch(() => { /* the badge is optional; the page itself reports errors */ })
-    return () => { cancelled = true }
-  }, [activePage])
+  // Count exactly the same visible submissions as the verification queue.
+  const { data: pendingQueue } = useApi(() => api.queue(), [activePage], { refreshIntervalMs: 15000 })
+  const pendingReviews = pendingQueue?.queue.length
 
   return <Shell
     role="admin"

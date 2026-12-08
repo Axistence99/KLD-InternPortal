@@ -4,6 +4,7 @@ import { AdminPage } from './AdminPortal'
 import { ActivityTable } from './ActivityTable'
 import { Badge, Icon } from '../components/primitives'
 import { Kpi, PageHeading } from '../components/shared'
+import { dashboardPlacementMetrics } from './dashboardMetrics'
 
 /**
  * Presentation for the four stat cards. The numbers come from `/api/stats`, which
@@ -18,26 +19,23 @@ const KPI_PRESENTATION = [
 
 export function AdminDashboardPage({ onNavigate }: { onNavigate: (page: number) => void }) {
   const { data, loading, error, reload } = useApi(
-    () => Promise.all([api.stats(), api.companies(), api.queue(), api.activity(1, 5), api.students()]).then(
-      ([stats, companies, queue, activity, students]) => ({
+    () => Promise.all([api.stats(), api.companies(), api.queue(), api.students()]).then(
+      ([stats, companies, queue, students]) => ({
         stats: stats.stats, companies: companies.companies, queue: queue.queue,
-        activity: activity.activity, students: students.students,
+        students: students.students,
       }),
     ),
     [],
+    { refreshIntervalMs: 15000 },
   )
 
   const stats = data?.stats ?? []
   const companies = data?.companies ?? []
   const pendingCount = data?.queue.length ?? 0
 
-  /** Placement counts per field, computed from the companies actually in the database. */
-  const placementByField = Object.entries(
-    companies.reduce<Record<string, number>>((totals, company) => {
-      totals[company.field] = (totals[company.field] ?? 0) + company.occupied
-      return totals
-    }, {}),
-  ).map(([field, count]) => ({ field, count }))
+  // Count actual portal students only. Company occupancy also includes external
+  // students and must not be presented as a count of portal student records.
+  const { placedStudents, placementByField } = dashboardPlacementMetrics(data?.students ?? [])
   const maxField = Math.max(1, ...placementByField.map(entry => entry.count))
 
   const nearFull = companies.filter(company => company.available <= 2 && company.status !== 'INACTIVE').length
@@ -49,17 +47,23 @@ export function AdminDashboardPage({ onNavigate }: { onNavigate: (page: number) 
     && student.verifiedRequirements === student.requiredRequirements,
   ).length
 
-  const placed = companies.reduce((sum, company) => sum + company.occupied, 0)
+  const placed = placedStudents.length
   const stampCards = KPI_PRESENTATION.map(presentation => {
     const stat = stats.find(entry => entry.key === presentation.key)
-    const total = stats.find(entry => entry.key === 'students')?.value ?? 0
+    const total = data?.students.length ?? 0
+    const value = presentation.key === 'students' ? total
+      : presentation.key === 'companies' ? companies.length
+      : presentation.key === 'pending' ? pendingCount : stat?.value ?? 0
+    const detail = presentation.key === 'students' ? `${placed} placed`
+      : presentation.key === 'companies' ? `${companies.filter(company => company.status === 'ACTIVE' && company.available > 0).length} with open slots`
+      : stat?.sub ?? ''
     return {
       key: presentation.key,
       icon: presentation.icon,
       tone: presentation.tone,
       label: stat?.label ?? '',
-      value: String(stat?.value ?? 0),
-      detail: stat?.sub ?? '',
+      value: String(value),
+      detail,
       progress: presentation.key === 'students' && total > 0
         ? Math.round((placed / total) * 100)
         : undefined,
@@ -109,7 +113,7 @@ export function AdminDashboardPage({ onNavigate }: { onNavigate: (page: number) 
           </button>
           <button onClick={() => onNavigate(AdminPage.BatchGenerator)}>
             <div className="feed-icon emerald"><Icon name="users"/></div>
-            <div><b>{readyForEndorsement} intern{readyForEndorsement === 1 ? '' : 's'} ready for endorsement</b><span>Placement confirmed and every requirement verified</span></div>
+            <div><b>{readyForEndorsement} intern{readyForEndorsement === 1 ? '' : 's'} ready for endorsement</b><span>Company selected and every requirement verified</span></div>
             <Badge tone="emerald">Ready</Badge><Icon name="chevron"/>
           </button>
         </div>
@@ -117,6 +121,7 @@ export function AdminDashboardPage({ onNavigate }: { onNavigate: (page: number) 
 
       <section className="panel">
         <div className="panel-head"><div><h2>Placement by field</h2><p>{placementByField.reduce((sum, entry) => sum + entry.count, 0)} currently placed interns</p></div></div>
+        {!loading && placementByField.length === 0 && <p className="dashboard-empty">No students have been placed yet.</p>}
         {placementByField.map(entry =>
           <div className="bar-stat" key={entry.field}>
             <div><span>{entry.field}</span><b>{entry.count}</b></div>
