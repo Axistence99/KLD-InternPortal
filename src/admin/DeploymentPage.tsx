@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { api, ApiError, type DeploymentStatus } from '../lib/api'
 import { useApi } from '../hooks/useApi'
+import { useDialog } from '../hooks/useDialog'
 import { areAllRequirementsVerified, completionPercent, deploymentStatus } from '../lib/documentDisplay'
 import { Badge, Icon } from '../components/primitives'
 import { PageHeading } from '../components/shared'
@@ -13,6 +14,11 @@ export function DeploymentPage() {
   const interns = data?.students ?? []
   const [savingId, setSavingId] = useState<string | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
+  const [editingHours, setEditingHours] = useState<{ id: string; name: string; required: number } | null>(null)
+  const [hoursValue, setHoursValue] = useState('')
+  const [hoursError, setHoursError] = useState('')
+  const closeHoursDialog = () => { if (!savingId) { setEditingHours(null); setHoursError('') } }
+  const dialogRef = useDialog(closeHoursDialog)
 
   const updateStatus = async (studentId: string, status: DeploymentStatus) => {
     setSavingId(studentId)
@@ -27,19 +33,23 @@ export function DeploymentPage() {
     }
   }
 
-  const updateHours = async (studentId: string, current: number) => {
-    const input = window.prompt('Enter completed practicum hours:', String(current))
-    if (input === null) return
-    const hours = Number(input.trim())
-    if (!input.trim() || !Number.isFinite(hours) || hours < 0 || hours > 100000) {
-      setSaveError('Enter a valid number of completed hours.')
+  const updateHours = async (event: React.FormEvent) => {
+    event.preventDefault()
+    if (!editingHours || savingId) return
+    const hours = Number(hoursValue.trim())
+    if (!hoursValue.trim() || !Number.isFinite(hours) || hours < 0 || hours > 100000) {
+      setHoursError('Enter a valid number of completed hours between 0 and 100,000.')
       return
     }
-    setSavingId(studentId)
-    setSaveError(null)
-    try { await api.updateStudentHours(studentId, hours); await reload() }
-    catch (caught) { setSaveError(caught instanceof ApiError ? caught.message : 'Could not update hours.') }
-    finally { setSavingId(null) }
+    setSavingId(editingHours.id)
+    setHoursError('')
+    try {
+      await api.updateStudentHours(editingHours.id, hours)
+      setEditingHours(null)
+      await reload()
+    } catch (caught) {
+      setHoursError(caught instanceof ApiError ? caught.message : 'Could not update hours. Please try again.')
+    } finally { setSavingId(null) }
   }
 
   if (error) {
@@ -81,7 +91,7 @@ export function DeploymentPage() {
               </td>
               <td>
                 <div className="hours-cell">
-                  <b>{intern.completedHours} / {intern.requiredHours} hrs</b> <button className="text-btn" disabled={savingId !== null} onClick={() => void updateHours(intern.id, intern.completedHours)} aria-label={`Update completed hours for ${intern.name}`}>Edit</button>
+                  <b>{intern.completedHours} / {intern.requiredHours} hrs</b> <button className="text-btn" disabled={savingId !== null} onClick={() => { setHoursValue(String(intern.completedHours)); setHoursError(''); setEditingHours({ id: intern.id, name: intern.name, required: intern.requiredHours }) }} aria-label={`Update completed hours for ${intern.name}`}>Edit</button>
                   <div><i style={{ width: `${completionPercent(intern.completedHours, intern.requiredHours)}%` }}/></div>
                 </div>
               </td>
@@ -94,5 +104,26 @@ export function DeploymentPage() {
         </tbody>
       </table>
     </section>
+
+    {editingHours && <div className="modal-wrap">
+      <div className="modal-backdrop" onClick={closeHoursDialog}/>
+      <div className="modal hours-modal" role="dialog" aria-modal="true" aria-labelledby="hours-dialog-title" aria-describedby="hours-dialog-description" ref={dialogRef}>
+        <button type="button" className="modal-x" onClick={closeHoursDialog} disabled={savingId !== null} aria-label="Close"><Icon name="x"/></button>
+        <h2 id="hours-dialog-title">Update practicum hours</h2>
+        <p id="hours-dialog-description">Record completed hours for <b>{editingHours.name}</b>. Required: {editingHours.required} hours.</p>
+        <form onSubmit={event => void updateHours(event)}>
+          <div className="modal-form hours-modal-form">
+            <label htmlFor="completed-hours">Completed hours
+              <input id="completed-hours" type="number" min="0" max="100000" step="any" value={hoursValue} onChange={event => { setHoursValue(event.target.value); setHoursError('') }} required disabled={savingId !== null} aria-invalid={Boolean(hoursError)} aria-describedby={hoursError ? 'hours-error' : undefined}/>
+            </label>
+          </div>
+          {hoursError && <div id="hours-error" className="validation error" role="alert">{hoursError}</div>}
+          <div className="modal-actions">
+            <button type="button" className="btn btn-outline" onClick={closeHoursDialog} disabled={savingId !== null}>Cancel</button>
+            <button type="submit" className="btn btn-primary" disabled={savingId !== null}>{savingId ? 'Saving…' : 'Save hours'}</button>
+          </div>
+        </form>
+      </div>
+    </div>}
   </>
 }
