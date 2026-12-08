@@ -32,7 +32,7 @@ export function CompanySelectionPage({ onReload }: { onReload?: () => void | Pro
 
   const visibleCompanies = companies.filter(company => {
     const matchesSearch = company.name.toLowerCase().includes(searchQuery.toLowerCase())
-    const matchesAvailability = !availableOnly || company.available > 0
+    const matchesAvailability = !availableOnly || (company.available > 0 && company.status === 'ACTIVE')
     const matchesField = fieldFilter === FIELD_OF_WORK_OPTIONS[0] || company.field === fieldFilter
     return matchesSearch && matchesAvailability && matchesField
   })
@@ -84,7 +84,7 @@ export function CompanySelectionPage({ onReload }: { onReload?: () => void | Pro
 
     {reservedCompany && <div className="success-banner" role="status">
       <Icon name="check"/>
-      <div><b>Placement reserved at {reservedCompany}</b><span>Your coordinator will confirm the assignment. Track it under Requirement uploads.</span></div>
+      <div><b>Placement reserved at {reservedCompany}</b><span>Your reservation uses one site slot. Your coordinator can manage your placement.</span></div>
       <button className="text-btn" onClick={() => setReservedCompany(null)}>Dismiss</button>
     </div>}
 
@@ -98,7 +98,7 @@ export function CompanySelectionPage({ onReload }: { onReload?: () => void | Pro
 
     {!loading && !error && <div className="result-line">
       <b>{visibleCompanies.length} of {companies.length} accredited companies</b>
-      <span>{visibleCompanies.length === companies.length
+      <button className="text-btn" onClick={() => void reload()}>Refresh availability</button><span>{visibleCompanies.length === companies.length
         ? 'Slot availability comes from the database'
         : <button className="text-btn" onClick={() => { setSearchQuery(''); setAvailableOnly(false); setFieldFilter(FIELD_OF_WORK_OPTIONS[0]) }}>Clear filters</button>}</span>
     </div>}
@@ -106,27 +106,28 @@ export function CompanySelectionPage({ onReload }: { onReload?: () => void | Pro
     <h2 className="sr-only">Accredited Host Training Establishments</h2>
     <div className="company-grid">
       {visibleCompanies.map(company => {
-        const isFull = company.available === 0
+        const isInactive = company.status === 'INACTIVE'
+        const isFull = company.available <= 0 || isInactive
         const occupiedSlots = company.quota - company.available
-        return <article className={`company-card ${isFull ? 'full' : ''}`} key={company.name}>
+        return <article className={`company-card ${isFull ? 'full' : ''}`} key={company.id}>
           <div className="company-top">
             <div className="company-logo">{initialsOf(company.name)}</div>
-            <Badge tone={isFull ? 'rose' : 'green'}>{isFull ? 'Full' : 'Accepting'}</Badge>
+            <Badge tone={isFull ? 'rose' : 'green'}>{isInactive ? 'Unavailable' : isFull ? 'Full' : 'Available'}</Badge>
           </div>
           <h3>{company.name}</h3><p>{company.address}</p><Badge tone="slate">{company.field}</Badge>
           <div className="slot-info">
             <div>
-              <b>{isFull ? `0 / ${company.quota} slots — Full` : `${company.available} / ${company.quota} slots remaining`}</b>
+              <b>{isInactive ? 'Not accepting students' : isFull ? `0 / ${company.quota} slots — Full` : `${company.available} / ${company.quota} slots remaining`}</b>
               <span>{occupiedSlots} occupied</span>
             </div>
-            <div className="slot-track"><i className={isFull ? 'danger' : ''} style={{ width: `${(occupiedSlots / company.quota) * 100}%` }}/></div>
+            <div className="slot-track"><i className={isFull ? 'danger' : ''} style={{ width: `${company.quota ? Math.min(100, (occupiedSlots / company.quota) * 100) : 0}%` }}/></div>
           </div>
           <button
             className={isFull ? 'btn btn-disabled' : 'btn btn-outline btn-full'}
             disabled={isFull}
             onClick={() => setCompanyToReserve(company)}
           >
-            {isFull ? 'No slots available' : 'Select placement'}{!isFull && <Icon name="arrow"/>}
+            {isInactive ? 'Not accepting students' : isFull ? 'No slots available' : 'Select placement'}{!isFull && <Icon name="arrow"/>}
           </button>
         </article>
       })}

@@ -16,10 +16,9 @@ import mongoose from 'mongoose'
 let memoryServer = null
 
 async function startMemoryDatabase() {
-  const { MongoMemoryServer } = await import('mongodb-memory-server')
-  memoryServer = await MongoMemoryServer.create({ instance: { dbName: 'kld-practicum' } })
-  const base = memoryServer.getUri().replace(/\/$/, '')
-  return `${base}/kld-practicum`
+  const { MongoMemoryReplSet } = await import('mongodb-memory-server')
+  memoryServer = await MongoMemoryReplSet.create({ replSet: { count: 1 } })
+  return memoryServer.getUri('kld-practicum')
 }
 
 export async function connect(uri = process.env.MONGODB_URI) {

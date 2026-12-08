@@ -1,4 +1,5 @@
 import { Router } from 'express'
+import mongoose from 'mongoose'
 import {
   attachUser, requireAuth, requireCoordinator,
 } from '../auth.js'
@@ -8,7 +9,7 @@ import { companyCreateSchema, companyUpdateSchema } from '../validation.js'
 export const companiesRouter = Router()
 
 /** A company as the client expects it. `id` is added alongside Mongo's `_id`. */
-function toClient(company) {
+function toClient(company, assignedCount = 0) {
   return {
     id: String(company._id),
     name: company.name,
@@ -16,9 +17,12 @@ function toClient(company) {
     contactPerson: company.contactPerson,
     field: company.field,
     quota: company.quota,
-    occupied: company.occupied,
-    available: company.available,
-    status: company.status,
+    occupied: Math.max(company.occupied, assignedCount),
+    assignedCount,
+    externalOccupied: Math.max(0, company.occupied - assignedCount),
+    countsInconsistent: company.occupied < assignedCount,
+    available: Math.max(0, company.quota - Math.max(company.occupied, assignedCount)),
+    status: company.status === 'INACTIVE' ? 'INACTIVE' : (company.quota <= Math.max(company.occupied, assignedCount) ? 'FULL' : 'ACTIVE'),
   }
 }
 
@@ -47,7 +51,12 @@ companiesRouter.get('/', attachUser, requireAuth, async (req, res, next) => {
     }
 
     const companies = await Company.find(filter).sort({ name: 1 }).lean()
-    res.json({ companies: companies.map(toClient) })
+    const counts = await User.aggregate([
+      { $match: { role: 'student', company: { $in: companies.map(company => company._id) } } },
+      { $group: { _id: '$company', count: { $sum: 1 } } },
+    ])
+    const assigned = new Map(counts.map(row => [String(row._id), row.count]))
+    res.json({ companies: companies.map(company => toClient(company, assigned.get(String(company._id)) ?? 0)) })
   } catch (error) {
     next(error)
   }
@@ -79,81 +88,91 @@ companiesRouter.patch('/:id', attachUser, requireCoordinator, async (req, res, n
     if (!parsed.success) {
       return res.status(400).json({ error: parsed.error.issues[0].message })
     }
-    const company = await Company.findById(req.params.id)
-    if (!company) return res.status(404).json({ error: 'Company not found' })
-
-    Object.assign(company, parsed.data)
-    // `validate` recomputes available/status and rejects occupied > quota.
-    await company.validate()
-    await company.save()
-
-    await Activity.create({
-      actor: req.user.name,
-      actorId: req.user._id,
-      action: 'Updated a partner company',
-      target: company.name,
-      ipAddress: req.ip ?? '',
-    })
-    res.json({ company: toClient(company) })
+    const session = await mongoose.startSession()
+    let company, assignedCount
+    try {
+      await session.withTransaction(async () => {
+        company = await Company.findById(req.params.id).session(session)
+        if (!company) throw Object.assign(new Error('Company not found'), { status: 404 })
+        assignedCount = await User.countDocuments({ role: 'student', company: company._id }).session(session)
+        const { externalOccupied, occupied, ...fields } = parsed.data
+        Object.assign(company, fields)
+        if (externalOccupied !== undefined) company.occupied = assignedCount + externalOccupied
+        else if (occupied !== undefined) company.occupied = occupied
+        if (company.occupied < assignedCount) throw Object.assign(new Error('Occupied slots cannot be fewer than assigned students.'), { status: 400 })
+        if (company.occupied > company.quota) throw Object.assign(new Error('Total occupied slots cannot exceed the site limit.'), { status: 400 })
+        await company.save({ session })
+      })
+    } finally { await session.endSession() }
+    await Activity.create({ actor: req.user.name, actorId: req.user._id, action: 'Updated a partner company', target: company.name, ipAddress: req.ip ?? '' }).catch(error => console.error('[api] Activity logging failed:', error.message))
+    res.json({ company: toClient(company, assignedCount) })
   } catch (error) {
     next(error)
   }
 })
 
-/**
- * Reserving a slot. This is the flow that most needed a backend: two students
- * clicking at the same moment must not both get the last slot.
- *
- * The guard is a conditional update — Mongo applies it atomically, so if two
- * requests race, exactly one matches `occupied: { $lt: quota }` and the other
- * gets `modifiedCount: 0`.
- */
+/** All capacity and roster writes run in a transaction so the count and the
+ * student assignment cannot diverge on a failed or concurrent request. MongoDB
+ * must be a replica set (including Atlas) or sharded cluster. */
+async function changeAssignment({ companyId, studentId, remove }) {
+  if (!mongoose.isValidObjectId(companyId) || !mongoose.isValidObjectId(studentId)) {
+    throw Object.assign(new Error('Invalid company or student id'), { status: 400 })
+  }
+  const session = await mongoose.startSession()
+  let company, count
+  try {
+    await session.withTransaction(async () => {
+      company = await Company.findById(companyId).session(session)
+      if (!company) throw Object.assign(new Error('Company not found'), { status: 404 })
+      const student = await User.findOne({ _id: studentId, role: 'student' }).session(session)
+      if (!student) throw Object.assign(new Error('Student not found'), { status: 404 })
+      count = await User.countDocuments({ company: company._id, role: 'student' }).session(session)
+      if (company.occupied < count) throw Object.assign(new Error('Site counts are inconsistent. Ask the coordinator to review the site capacity.'), { status: 409 })
+      if (remove) {
+        if (String(student.company) !== String(company._id)) throw Object.assign(new Error('Student is not assigned to this site.'), { status: 409 })
+        student.company = null
+        student.field = null
+        company.occupied -= 1
+        count -= 1
+      } else {
+        if (student.company) throw Object.assign(new Error('Student already has a placement. Remove it before assigning another site.'), { status: 409 })
+        if (company.status === 'INACTIVE') throw Object.assign(new Error('This site is inactive.'), { status: 409 })
+        if (company.occupied >= company.quota) throw Object.assign(new Error('No slots left at this company'), { status: 409 })
+        student.company = company._id
+        student.field = company.field
+        company.occupied += 1
+        count += 1
+      }
+      await company.save({ session })
+      await student.save({ session })
+    })
+  } finally { await session.endSession() }
+  return { company, count }
+}
+
 companiesRouter.post('/:id/reserve', attachUser, requireAuth, async (req, res, next) => {
   try {
-    if (req.user.role !== 'student') {
-      return res.status(403).json({ error: 'Only students reserve slots' })
-    }
-    if (req.user.company) {
-      return res.status(409).json({
-        error: 'You have already reserved a slot. Contact the coordinator to change it.',
-      })
-    }
+    if (req.user.role !== 'student') return res.status(403).json({ error: 'Only students reserve slots' })
+    const { company, count } = await changeAssignment({ companyId: req.params.id, studentId: req.user._id, remove: false })
+    await Activity.create({ actor: req.user.name, actorId: req.user._id, action: 'Reserved a practicum slot', target: company.name, ipAddress: req.ip ?? '' }).catch(error => console.error('[api] Activity logging failed:', error.message))
+    res.json({ company: toClient(company, count) })
+  } catch (error) { next(error) }
+})
 
-    const company = await Company.findById(req.params.id)
-    if (!company) return res.status(404).json({ error: 'Company not found' })
-    if (company.status === 'INACTIVE') {
-      return res.status(409).json({ error: 'This company is not accepting students' })
-    }
+companiesRouter.post('/:id/assignments', attachUser, requireCoordinator, async (req, res, next) => {
+  try {
+    const { company, count } = await changeAssignment({ companyId: req.params.id, studentId: req.body.studentId, remove: false })
+    await Activity.create({ actor: req.user.name, actorId: req.user._id, action: 'Assigned a student to a site', target: `${company.name} (${req.body.studentId})`, ipAddress: req.ip ?? '' }).catch(error => console.error('[api] Activity logging failed:', error.message))
+    res.json({ company: toClient(company, count) })
+  } catch (error) { next(error) }
+})
 
-    const result = await Company.updateOne(
-      { _id: company._id, $expr: { $lt: ['$occupied', '$quota'] } },
-      { $inc: { occupied: 1 } },
-    )
-    if (result.modifiedCount !== 1) {
-      return res.status(409).json({ error: 'No slots left at this company' })
-    }
-
-    // Re-derive availability/status now that occupied changed.
-    const updated = await Company.findById(company._id)
-    await updated.validate()
-    await updated.save()
-
-    req.user.company = updated._id
-    req.user.field = updated.field
-    await req.user.save()
-
-    await Activity.create({
-      actor: req.user.name,
-      actorId: req.user._id,
-      action: 'Reserved a practicum slot',
-      target: updated.name,
-      ipAddress: req.ip ?? '',
-    })
-
-    res.json({ company: toClient(updated) })
-  } catch (error) {
-    next(error)
-  }
+companiesRouter.delete('/:id/assignments/:studentId', attachUser, requireCoordinator, async (req, res, next) => {
+  try {
+    const { company, count } = await changeAssignment({ companyId: req.params.id, studentId: req.params.studentId, remove: true })
+    await Activity.create({ actor: req.user.name, actorId: req.user._id, action: 'Removed a student from a site', target: `${company.name} (${req.params.studentId})`, ipAddress: req.ip ?? '' }).catch(error => console.error('[api] Activity logging failed:', error.message))
+    res.json({ company: toClient(company, count) })
+  } catch (error) { next(error) }
 })
 
 /** Coordinator-side roster for the deployment tracker. */

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { after, before, describe, it } from 'node:test'
-import { MongoMemoryServer } from 'mongodb-memory-server'
+import { MongoMemoryReplSet } from 'mongodb-memory-server'
 import request from 'supertest'
 
 process.env.NODE_ENV = 'test'
@@ -15,7 +15,7 @@ let Company
 let Requirement
 
 before(async () => {
-  mongo = await MongoMemoryServer.create()
+  mongo = await MongoMemoryReplSet.create({ replSet: { count: 1 } })
   const db = await import('../src/db.js')
   connect = db.connect
   disconnect = db.disconnect
@@ -192,6 +192,51 @@ describe('companies', () => {
     assert.ok(hit.body.companies.some(c => c.name === 'Unique Searchable Centre'))
     const paren = await agent.get('/api/companies?q=(')
     assert.equal(paren.status, 200)
+  })
+})
+
+describe('site capacity and coordinator assignments', () => {
+  it('tracks portal and external students separately and frees capacity on removal', async () => {
+    const coordinator = await signedInCoordinator('capacity-coord@kld.edu.ph')
+    const { user: first } = await signedInStudent('capacity-first@kld.edu.ph')
+    const { user: second } = await signedInStudent('capacity-second@kld.edu.ph')
+    const company = await makeCompany({ name: 'Capacity Test Site', quota: 3, occupied: 1 })
+    const assign = await coordinator.post(`/api/companies/${company._id}/assignments`).send({ studentId: first.id })
+    assert.equal(assign.status, 200)
+    assert.equal(assign.body.company.assignedCount, 1)
+    assert.equal(assign.body.company.externalOccupied, 1)
+    assert.equal(assign.body.company.available, 1)
+    const updated = await coordinator.patch(`/api/companies/${company._id}`).send({ externalOccupied: 2 })
+    assert.equal(updated.status, 200)
+    assert.equal(updated.body.company.status, 'FULL')
+    assert.equal((await coordinator.post(`/api/companies/${company._id}/assignments`).send({ studentId: second.id })).status, 409)
+    const tooSmall = await coordinator.patch(`/api/companies/${company._id}`).send({ quota: 2 })
+    assert.equal(tooSmall.status, 400)
+    const remove = await coordinator.delete(`/api/companies/${company._id}/assignments/${first.id}`)
+    assert.equal(remove.status, 200)
+    assert.equal(remove.body.company.available, 1)
+    assert.equal(remove.body.company.externalOccupied, 2)
+    assert.equal((await User.findById(first.id)).company, null)
+    const list = await coordinator.get('/api/companies')
+    const site = list.body.companies.find(c => c.id === String(company._id))
+    assert.equal(site.assignedCount, 0)
+    assert.equal(site.externalOccupied, 2)
+  })
+
+  it('blocks students from assigning and handles the final slot under concurrency', async () => {
+    const coordinator = await signedInCoordinator('capacity-race-coord@kld.edu.ph')
+    const a = await signedInStudent('capacity-race-a@kld.edu.ph')
+    const b = await signedInStudent('capacity-race-b@kld.edu.ph')
+    const company = await makeCompany({ name: 'Capacity Race Site', quota: 1, occupied: 0 })
+    assert.equal((await a.agent.post(`/api/companies/${company._id}/assignments`).send({ studentId: b.user.id })).status, 403)
+    const results = await Promise.all([
+      coordinator.post(`/api/companies/${company._id}/assignments`).send({ studentId: a.user.id }),
+      b.agent.post(`/api/companies/${company._id}/reserve`),
+    ])
+    assert.deepEqual(results.map(r => r.status).sort(), [200, 409])
+    const count = await User.countDocuments({ role: 'student', company: company._id })
+    assert.equal(count, 1)
+    assert.equal((await Company.findById(company._id)).occupied, 1)
   })
 })
 

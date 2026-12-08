@@ -29,7 +29,9 @@ export const companyCreateSchema = z.object({
 })
 
 /** Partial so PATCH can send one field, but nothing is allowed to be empty. */
-export const companyUpdateSchema = companyCreateSchema.partial().refine(
+export const companyUpdateSchema = companyCreateSchema.partial().extend({
+  externalOccupied: z.coerce.number().int().min(0).max(10_000).optional(),
+}).refine(
   value => Object.keys(value).length > 0,
   { message: 'No fields to update' },
 )

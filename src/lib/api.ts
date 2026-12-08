@@ -140,6 +140,9 @@ export type ApiCompany = {
   field: string
   quota: number
   occupied: number
+  assignedCount: number
+  externalOccupied: number
+  countsInconsistent: boolean
   available: number
   status: 'ACTIVE' | 'FULL' | 'INACTIVE'
 }
@@ -292,7 +295,7 @@ export const api = {
 
   updateCompany: (id: string, payload: Partial<{
     name: string; address: string; contactPerson: string; field: string
-    quota: number; occupied: number; status: 'ACTIVE' | 'FULL' | 'INACTIVE'
+    quota: number; occupied: number; externalOccupied: number; status: 'ACTIVE' | 'FULL' | 'INACTIVE'
   }>) =>
     request<{ company: ApiCompany }>(`/api/companies/${id}`, {
       method: 'PATCH',
@@ -301,6 +304,10 @@ export const api = {
 
   reserveSlot: (companyId: string) =>
     request<{ company: ApiCompany }>(`/api/companies/${companyId}/reserve`, { method: 'POST' }),
+
+  companyStudents: (companyId: string) => request<{ students: { id: string; name: string; email: string }[] }>(`/api/companies/${companyId}/students`),
+  assignCompanyStudent: (companyId: string, studentId: string) => request(`/api/companies/${companyId}/assignments`, { method: 'POST', body: JSON.stringify({ studentId }) }),
+  removeCompanyStudent: (companyId: string, studentId: string) => request(`/api/companies/${companyId}/assignments/${studentId}`, { method: 'DELETE' }),
 
   requirements: (phase?: 'pre' | 'post') =>
     request<{ requirements: ApiRequirement[] }>(
