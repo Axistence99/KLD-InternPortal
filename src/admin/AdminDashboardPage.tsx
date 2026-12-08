@@ -79,7 +79,6 @@ export function AdminDashboardPage({ onNavigate }: { onNavigate: (page: number) 
 
   return <>
     <PageHeading
-      eyebrow="BS PSYCHOLOGY DEPARTMENT"
       title="Coordinator overview"
       sub="Monitor placements, requirements, and deployment readiness across the department."
     />

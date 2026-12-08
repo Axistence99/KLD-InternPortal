@@ -2,10 +2,9 @@ import type { ReactNode } from 'react'
 import type { IconName } from '../types'
 import { Icon } from './primitives'
 
-export function PageHeading({ eyebrow, title, sub, action }: { eyebrow?: string; title: string; sub: string; action?: ReactNode }) {
+export function PageHeading({ title, sub, action }: { title: string; sub: string; action?: ReactNode }) {
   return <div className="page-heading">
     <div>
-      {eyebrow && <span className="eyebrow">{eyebrow}</span>}
       <h1 className="tracking-[-0.04em]">{title}</h1>
       <p>{sub}</p>
     </div>

@@ -215,7 +215,7 @@ export function VerificationQueuePage() {
       <div className="modal-backdrop" onClick={closeReviewDialog}/>
       <div className="review-drawer" role="dialog" aria-modal="true" aria-labelledby="review-title" ref={reviewDialogRef}>
         <div className="drawer-head">
-          <div><span className="eyebrow">DOCUMENT REVIEW</span><h2 id="review-title">{rowUnderReview.document}</h2></div>
+          <div><h2 id="review-title">{rowUnderReview.document}</h2></div>
           <button onClick={closeReviewDialog} aria-label="Close document review"><Icon name="x"/></button>
         </div>
         <div className="review-body">

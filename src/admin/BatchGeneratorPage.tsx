@@ -164,7 +164,6 @@ export function BatchGeneratorPage() {
 
     <div className="generator-grid">
       <section className="panel generator-controls">
-        <span className="eyebrow">{copy.setupEyebrow}</span>
         <h2>{copy.heading}</h2>
         <p>{copy.description}</p>
 
