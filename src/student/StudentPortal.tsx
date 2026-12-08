@@ -46,7 +46,7 @@ export function StudentPortal({
     user={student}
   >
     {activePage === StudentPage.CompanySelection && <CompanySelectionPage onReload={onReload}/>}
-    {activePage === StudentPage.Documents && <DocumentsPage certificate={certificate}/>}
+    {activePage === StudentPage.Documents && <DocumentsPage certificate={certificate} onOpenOfficialDocuments={() => setActivePage(StudentPage.OfficialDocuments)}/>}
     {activePage === StudentPage.OfficialDocuments && (
       <DocumentsGeneratorPage role="student" canIssue={false}/>
     )}
