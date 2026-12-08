@@ -17,7 +17,8 @@
     "check-db": "node src/check-db.js",
     "fix-uri": "node src/fix-uri.js",
     "demo:all": "node src/index.js --serve-client",
-    "vercel-build": "echo \"API only \u2014 the client is built by the Vercel project as a separate output\""
+    "vercel-build": "echo \"API only \u2014 the client is built by the Vercel project as a separate output\"",
+    "test:all": "node --test tests/"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
