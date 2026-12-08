@@ -123,7 +123,7 @@ export function RequirementsPage({ preDeploymentDocuments, postOjtDocuments, onR
     if (!documentBeingReplaced || !replacementFileName || !replacementFile || uploading) return
     const id = (documentBeingReplaced as DocumentRecord & { id?: string }).id
     if (!id) {
-      setUploadError('This requirement has no database record yet.')
+      setUploadError('This requirement is not available yet. Please contact your coordinator.')
       return
     }
     setUploading(true)
@@ -156,7 +156,7 @@ export function RequirementsPage({ preDeploymentDocuments, postOjtDocuments, onR
     // NOTE(review): errors here call setUploadError, but that state is only
     // rendered inside the upload modal — outside the modal, failures are silent.
     if (!document.id) {
-      setUploadError('This requirement has no database record yet.')
+      setUploadError('This requirement is not available yet. Please contact your coordinator.')
       return
     }
     if (!document.hasFile) {

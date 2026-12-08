@@ -111,7 +111,7 @@ export default function App() {
     } catch (error) {
       setLoadError(
         error instanceof ApiError
-          ? `${error.message} — run "npm run seed" in the server folder to create the demo accounts.`
+          ? `${error.message} Please contact your coordinator for help.`
           : 'Could not start the demo session',
       )
     }

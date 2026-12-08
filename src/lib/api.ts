@@ -92,7 +92,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   } catch {
     // "Failed to fetch" tells the user nothing useful, so say which of the two
     // situations this is: no API in this build at all, or an API that is down.
-    throw new ApiError(0, 'Cannot reach the server. Is the API running?')
+    throw new ApiError(0, 'The portal is temporarily unavailable. Please try again later.')
   }
 
   if (response.status === 204) return undefined as T
@@ -111,7 +111,12 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     const message =
       (body as { error?: string } | null)?.error ??
       `Request failed with status ${response.status}`
-    throw new ApiError(response.status, message)
+    // Hide deployment/configuration details from end users while retaining
+    // actionable application errors such as validation and authorization.
+    const userMessage = /MONGODB_URI|could not reach its database|failed to initialise/i.test(message)
+      ? 'The portal is temporarily unavailable. Please try again later or contact support.'
+      : message
+    throw new ApiError(response.status, userMessage)
   }
 
   return body as T

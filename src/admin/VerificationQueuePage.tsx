@@ -100,7 +100,7 @@ export function VerificationQueuePage() {
   const applyVerdict = async (decision: ReviewDecision, decisionRemarks?: string) => {
     if (!rowUnderReview || submittingVerdict) return
     const id = (rowUnderReview as ReviewQueueRow & { id?: string }).id
-    if (!id) { setVerdictError('This row has no database record.'); return }
+    if (!id) { setVerdictError('This submission is not available. Please refresh and try again.'); return }
     setSubmittingVerdict(true)
     setVerdictError('')
     try {

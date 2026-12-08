@@ -102,7 +102,7 @@ export function CompanySelectionPage({ onReload }: { onReload?: () => void | Pro
     {!loading && !error && <div className="result-line">
       <b>{visibleCompanies.length} of {companies.length} accredited companies</b>
       <button className="text-btn" onClick={() => void reload()}>Refresh availability</button><span>{visibleCompanies.length === companies.length
-        ? 'Slot availability comes from the database'
+        ? 'Showing all partner companies'
         : <button className="text-btn" onClick={() => { setSearchQuery(''); setAvailableOnly(false); setFieldFilter(FIELD_OF_WORK_OPTIONS[0]) }}>Clear filters</button>}</span>
     </div>}
 
