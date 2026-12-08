@@ -83,6 +83,9 @@ export function CompanySelectionPage({ onReload }: { onReload?: () => void | Pro
         <ToggleSwitch checked={availableOnly} onChange={() => setAvailableOnly(!availableOnly)} label="Available slots only"/>
         {' '}Available slots only
       </label>
+      <button className="company-refresh" onClick={() => void reload()} aria-label="Refresh availability" title="Refresh availability">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 7v5h-5"/><path d="M4 17v-5h5"/><path d="M5.6 9a7 7 0 0 1 11.6-2L20 12M4 12l2.8 5a7 7 0 0 0 11.6-2"/></svg>
+      </button>
     </div>
 
     {reservedCompany && <div className="success-banner" role="status">
@@ -99,11 +102,8 @@ export function CompanySelectionPage({ onReload }: { onReload?: () => void | Pro
       <button className="text-btn" onClick={() => void reload()}>Try again</button>
     </div>}
 
-    {!loading && !error && <div className="result-line">
-      <b>{visibleCompanies.length} of {companies.length} accredited companies</b>
-      <button className="text-btn" onClick={() => void reload()}>Refresh availability</button><span>{visibleCompanies.length === companies.length
-        ? 'Showing all partner companies'
-        : <button className="text-btn" onClick={() => { setSearchQuery(''); setAvailableOnly(false); setFieldFilter(FIELD_OF_WORK_OPTIONS[0]) }}>Clear filters</button>}</span>
+    {(searchQuery || availableOnly || fieldFilter !== FIELD_OF_WORK_OPTIONS[0]) && <div className="result-line">
+      <button className="text-btn" onClick={() => { setSearchQuery(''); setAvailableOnly(false); setFieldFilter(FIELD_OF_WORK_OPTIONS[0]) }}>Clear filters</button>
     </div>}
 
     <h2 className="sr-only">Accredited Host Training Establishments</h2>
