@@ -40,6 +40,7 @@ export function CompaniesAdminPage() {
   const [saving, setSaving] = useState(false)
   const [formError, setFormError] = useState('')
   const [search, setSearch] = useState('')
+  const [rosterCompany, setRosterCompany] = useState<ApiCompany | null>(null)
 
   const closeDialog = () => { setDialogOpen(false); setEditing(null); setFormError('') }
   const dialogRef = useDialog(closeDialog)
@@ -49,7 +50,7 @@ export function CompaniesAdminPage() {
     setForm(company
       ? {
           name: company.name, address: company.address, contactPerson: company.contactPerson,
-          field: company.field, quota: String(company.quota), occupied: String(company.occupied),
+          field: company.field, quota: String(company.quota), occupied: String(company.externalOccupied),
         }
       : EMPTY_FORM)
     setFormError('')
@@ -61,19 +62,20 @@ export function CompaniesAdminPage() {
 
   const save = async () => {
     if (saving) return
-    setSaving(true)
     setFormError('')
+    if (!form.quota.trim() || !form.occupied.trim()) { setFormError('Enter a site limit and external student count.'); return }
+    setSaving(true)
     const payload = {
       name: form.name,
       address: form.address,
       contactPerson: form.contactPerson,
       field: form.field,
       quota: Number(form.quota),
-      occupied: Number(form.occupied),
     }
+    const external = Number(form.occupied)
     try {
-      if (editing) await api.updateCompany(editing.id, payload)
-      else await api.createCompany(payload)
+      if (editing) await api.updateCompany(editing.id, { ...payload, externalOccupied: external })
+      else await api.createCompany({ ...payload, occupied: external })
       closeDialog()
       await reload()
     } catch (caught) {
@@ -124,10 +126,10 @@ export function CompaniesAdminPage() {
               <td>{company.contactPerson}</td>
               <td><Badge tone="slate">{company.field}</Badge></td>
               <td>{company.quota}</td>
-              <td>{company.occupied}</td>
+              <td>{company.occupied}<small>{company.assignedCount} portal · {company.externalOccupied} external</small>{company.countsInconsistent && <small>Review site counts</small>}</td>
               <td><b className={company.available === 0 ? 'red' : 'green-text'}>{company.available}</b></td>
               <td><Badge tone={company.status === 'FULL' ? 'rose' : company.status === 'INACTIVE' ? 'slate' : 'emerald'}>{company.status}</Badge></td>
-              <td><button className="text-btn" onClick={() => openForCompany(company)} aria-label={`Edit ${company.name}`}>Edit</button></td>
+              <td><button className="text-btn" onClick={() => openForCompany(company)} aria-label={`Edit ${company.name}`}>Edit</button> <button className="text-btn" onClick={() => setRosterCompany(company)}>Manage students</button></td>
             </tr>,
           )}
         </tbody>
@@ -136,6 +138,8 @@ export function CompaniesAdminPage() {
         <div className="empty-state">No partner companies match that search.</div>
       )}
     </section>
+
+    {rosterCompany && <SiteRoster company={rosterCompany} onClose={() => { setRosterCompany(null); void reload() }} onChanged={reload}/>}
 
     {dialogOpen && <div className="modal-wrap">
       <div className="modal-backdrop" onClick={closeDialog}/>
@@ -160,9 +164,11 @@ export function CompaniesAdminPage() {
           </label>
           <label>Total slot quota
             <input type="number" min={0} value={form.quota} onChange={setField('quota')} placeholder="10"/>
+            {editing && <small>{editing.assignedCount} portal students currently assigned.</small>}
           </label>
-          <label>Occupied slots
+          <label>Students outside the portal
             <input type="number" min={0} value={form.occupied} onChange={setField('occupied')} placeholder="0"/>
+            <small>Separate from students assigned in this portal.</small>
           </label>
         </div>
         {formError && <div className="validation error" role="alert">{formError}</div>}
@@ -175,4 +181,51 @@ export function CompaniesAdminPage() {
       </div>
     </div>}
   </>
+}
+
+
+function SiteRoster({ company, onClose, onChanged }: { company: ApiCompany; onClose: () => void; onChanged: () => Promise<void> }) {
+  const dialogRef = useDialog(onClose)
+  const roster = useApi(() => api.companyStudents(company.id), [company.id])
+  const students = useApi(() => api.students(), [])
+  const [selected, setSelected] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  const unassigned = (students.data?.students ?? []).filter(student => !student.company)
+  const change = async (studentId: string, remove: boolean) => {
+    if (!studentId || busy) return
+    if (remove && !window.confirm('Remove this student from the site? This frees one slot.')) return
+    setBusy(true); setMessage('')
+    try {
+      if (remove) await api.removeCompanyStudent(company.id, studentId)
+      else await api.assignCompanyStudent(company.id, studentId)
+      setSelected('')
+      await Promise.all([roster.reload(), students.reload(), onChanged()])
+    } catch (caught) { setMessage(caught instanceof ApiError ? caught.message : 'Could not update the assignment.') }
+    finally { setBusy(false) }
+  }
+  return <div className="modal-wrap">
+    <div className="modal-backdrop" onClick={busy ? undefined : onClose}/>
+    <div className="modal" role="dialog" aria-modal="true" aria-labelledby="roster-title" ref={dialogRef}>
+      <button className="modal-x" disabled={busy} onClick={onClose} aria-label="Close"><Icon name="x"/></button>
+      <span className="eyebrow">SITE ASSIGNMENTS</span><h2 id="roster-title">{company.name}</h2>
+      <p>Portal assignments and student reservations count toward the site limit. External students are set in Edit.</p>
+      {(roster.loading || students.loading) && <p role="status">Loading students…</p>}
+      {(roster.error || students.error || message) && <p role="alert" className="validation error">{message || roster.error || students.error}</p>}
+      {roster.data && <div className="site-roster-list">
+        {roster.data.students.length === 0 && <p>No portal students assigned yet.</p>}
+        {roster.data.students.map(student => <div className="site-roster-row" key={student.id}>
+          <span><b>{student.name}</b><br/><small>{student.email}</small></span>
+          <button className="btn btn-small btn-outline" disabled={busy} onClick={() => void change(student.id, true)}>Remove</button>
+        </div>)}
+      </div>}
+      <label className="site-roster-select">Assign an unassigned student
+        <select value={selected} onChange={event => setSelected(event.target.value)} disabled={busy || students.loading || Boolean(students.error)}>
+          <option value="">Choose a student</option>
+          {unassigned.map(student => <option value={student.id} key={student.id}>{student.name} — {student.email}</option>)}
+        </select>
+      </label>
+      <div className="modal-actions"><button className="btn btn-outline" disabled={busy} onClick={onClose}>Close</button><button className="btn btn-primary" disabled={busy || !selected} onClick={() => void change(selected, false)}>{busy ? 'Saving…' : 'Assign student'}</button></div>
+    </div>
+  </div>
 }

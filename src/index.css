@@ -932,3 +932,9 @@ button:disabled{
   .review-meta{overflow:visible}
   .review-document .document-viewer{height:50vh;min-height:250px}
 }
+
+.site-roster-list{max-height:240px;overflow:auto;margin:14px 0}
+.site-roster-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--border)}
+.site-roster-row small{color:#64748b;overflow-wrap:anywhere}
+.site-roster-select{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:13px;margin:14px 0}
+.site-roster-select select{width:100%;min-width:0;padding:10px;border:1px solid var(--border);background:white}

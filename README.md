@@ -61,3 +61,5 @@ Pushes to `main` trigger `.github/workflows/deploy.yml`, which builds the GitHub
 The Vercel deployment runs the frontend and API. Configure `MONGODB_URI`, `JWT_SECRET`, `NODE_ENV`, `STRICT_DB`, and `CORS_ORIGIN` in Vercel; never commit secrets. For the current hosts, `CORS_ORIGIN` should include both `https://kld-intern-portal.vercel.app` and `https://axistence99.github.io`, separated by a comma. Redeploy after changing environment variables. The API health endpoint is `/api/health`.
 
 GitHub Pages cannot set custom response headers, so the build injects a Content Security Policy meta tag including the configured API origin. See `DEPLOY_VERCEL.md` and `MERN_SETUP.md` for additional setup details; older documentation may refer to the original repository or prototype.
+
+Site assignments and capacity updates use MongoDB transactions. MongoDB Atlas supports these; a self-hosted local MongoDB must run as a replica set or sharded cluster. The development in-memory fallback starts a temporary replica set. Existing occupied counts are interpreted as portal-assigned students plus the remaining external count; coordinators should review these values before editing.
