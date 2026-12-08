@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { QUICK_REJECTION_REMARKS } from '../data/mockData'
 import { api, ApiError, type ApiQueueRow } from '../lib/api'
 import { useApi } from '../hooks/useApi'
@@ -6,7 +6,7 @@ import { useDialog } from '../hooks/useDialog'
 import { reviewQueueTone } from '../lib/documentDisplay'
 import type { ReviewDecision, ReviewQueueRow } from '../types'
 import { EmptyState } from '../components/feedback'
-import { Badge, Crest, Icon } from '../components/primitives'
+import { Badge, Icon } from '../components/primitives'
 import { PageHeading } from '../components/shared'
 
 /**
@@ -44,6 +44,13 @@ export function VerificationQueuePage() {
   /** Mirrors `documentUrl` for the close handler, which is declared above it. */
   const documentUrlRef = useRef<string | null>(null)
   const [documentMime, setDocumentMime] = useState('')
+  const [documentLoading, setDocumentLoading] = useState(false)
+  const previewRequest = useRef(0)
+
+  useEffect(() => () => {
+    previewRequest.current += 1
+    if (documentUrlRef.current) URL.revokeObjectURL(documentUrlRef.current)
+  }, [])
   const [documentError, setDocumentError] = useState('')
   const [remarks, setRemarks] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
@@ -67,6 +74,9 @@ export function VerificationQueuePage() {
    * happens to trigger.
    */
   const closeReviewDialog = () => {
+    previewRequest.current += 1
+    setDocumentLoading(false)
+    setVerdictError('')
     if (documentUrlRef.current) URL.revokeObjectURL(documentUrlRef.current)
     documentUrlRef.current = null
     setDocumentUrl(null)
@@ -119,6 +129,9 @@ export function VerificationQueuePage() {
    * otherwise every review would leak one until the page is unloaded.
    */
   const loadDocumentForReview = async (row: ReviewQueueRow) => {
+    const requestId = ++previewRequest.current
+    setDocumentLoading(true)
+    setVerdictError('')
     if (documentUrlRef.current) URL.revokeObjectURL(documentUrlRef.current)
     documentUrlRef.current = null
     setDocumentUrl(null)
@@ -126,16 +139,20 @@ export function VerificationQueuePage() {
     setDocumentMime('')
     try {
       const blob = await api.requirementFile(row.id)
+      if (requestId !== previewRequest.current) return
       setDocumentMime(blob.type)
       const url = URL.createObjectURL(blob)
       documentUrlRef.current = url
       setDocumentUrl(url)
     } catch (error) {
+      if (requestId !== previewRequest.current) return
       setDocumentError(
         error instanceof ApiError
           ? error.message
           : 'Could not load the submitted document.',
       )
+    } finally {
+      if (requestId === previewRequest.current) setDocumentLoading(false)
     }
   }
 
@@ -168,7 +185,7 @@ export function VerificationQueuePage() {
         <thead><tr>{['Student', 'Document Type', 'Submitted', 'Status', 'Action'].map(column => <th key={column}>{column}</th>)}</tr></thead>
         <tbody>
           {visibleRows.map(row =>
-            <tr key={row.studentId}>
+            <tr key={row.id}>
               <td><b>{row.studentName}</b><small>{row.studentId} · BS Psychology 4A</small></td>
               <td>{row.document}</td>
               <td>{row.submittedAt}</td>
@@ -203,22 +220,26 @@ export function VerificationQueuePage() {
         </div>
         <div className="review-body">
           <div className="scan-preview">
-            <div className="fake-scan">
-              <Crest/>
-              <h3>KOLEHIYO NG LUNGSOD NG DASMARIÑAS</h3>
-              <span>OFFICIAL STUDENT DOCUMENT</span>
+            <div className="review-document">
+              <h3>Submitted file</h3>
               {documentUrl
                 ? <div className="document-viewer">
-                    <iframe src={documentUrl} title={`${rowUnderReview.document} for ${rowUnderReview.studentName}`}/>
+                    {documentMime.startsWith('image/')
+                      ? <img src={documentUrl} alt={`${rowUnderReview.document} submitted by ${rowUnderReview.studentName}`}/>
+                      : <iframe src={documentUrl} title={`${rowUnderReview.document} for ${rowUnderReview.studentName}`}/>}
                   </div>
                 : documentError
-                  ? <p className="document-note">{documentError}</p>
-                  : <p className="document-note">Loading the submitted document…</p>}
-              {documentUrl && documentMime && !documentMime.startsWith('image/') && (
-                <a className="btn btn-small btn-outline" href={documentUrl} target="_blank" rel="noreferrer" download>
-                  <Icon name="download"/> Open in a new tab
+                  ? <div className="document-note" role="alert"><p>{documentError}</p><button className="btn btn-small btn-outline" onClick={() => void loadDocumentForReview(rowUnderReview)}>Try again</button></div>
+                  : <p className="document-note" role="status">Loading the submitted document…</p>}
+              {documentUrl && <div className="review-file-actions">
+                <a className="btn btn-small btn-outline" href={documentUrl} target="_blank" rel="noopener noreferrer">
+                  <Icon name="eye"/> Open in new tab
                 </a>
-              )}
+                <a className="btn btn-small btn-outline" href={documentUrl} download={`student-document.${documentMime === 'application/pdf' ? 'pdf' : documentMime === 'image/png' ? 'png' : 'jpg'}`}>
+                  <Icon name="download"/> Download
+                </a>
+              </div>}
+              {documentMime === 'application/pdf' && <p className="review-file-hint">If your browser cannot display this PDF here, open it in a new tab or download it.</p>}
             </div>
           </div>
 
@@ -238,7 +259,7 @@ export function VerificationQueuePage() {
 
             {verdictError && <div className="validation error" role="alert">{verdictError}</div>}
 
-            <button className="btn btn-success btn-full" disabled={submittingVerdict} onClick={approveDocument}>
+            <button className="btn btn-success btn-full" disabled={submittingVerdict || documentLoading || !documentUrl} onClick={approveDocument}>
               <Icon name="check"/> {submittingVerdict ? 'Saving…' : 'Approve & verify'}
             </button>
 
