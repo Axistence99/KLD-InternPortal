@@ -82,7 +82,6 @@ export function AdminDashboardPage({ onNavigate }: { onNavigate: (page: number) 
       eyebrow="BS PSYCHOLOGY DEPARTMENT"
       title="Coordinator overview"
       sub="Monitor placements, requirements, and deployment readiness across the department."
-      action={<button className="btn btn-primary" onClick={() => onNavigate(AdminPage.Companies)}><Icon name="plus"/> Add partner HTE</button>}
     />
 
     <div className="kpi-grid">
