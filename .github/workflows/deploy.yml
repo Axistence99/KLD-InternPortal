@@ -45,6 +45,7 @@ jobs:
         run: pnpm run build
         env:
           GITHUB_PAGES: 'true'
+          VITE_API_URL: 'https://kld-intern-portal.vercel.app'
 
       - name: Detect Pages publishing source
         id: pages-source
