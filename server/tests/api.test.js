@@ -217,6 +217,28 @@ describe('site capacity and coordinator assignments', () => {
     assert.equal(site.externalOccupied, 2)
   })
 
+  it('shows the same saved site changes to students and coordinators and rejects stale edits', async () => {
+    const coordinator = await signedInCoordinator('sync-coord@kld.edu.ph')
+    const student = await signedInStudent('sync-student@kld.edu.ph')
+    const create = await coordinator.post('/api/companies').send({ name: 'Shared Sync Site', address: 'Main Street', contactPerson: 'Coordinator', field: 'Human Resources', quota: 2, occupied: 0 })
+    assert.equal(create.status, 201)
+    const site = create.body.company
+    const studentList = await student.agent.get('/api/companies')
+    assert.equal(studentList.headers['cache-control'], 'no-store')
+    assert.equal(studentList.body.companies.find(c => c.id === site.id).available, 2)
+    const updated = await coordinator.patch(`/api/companies/${site.id}`).send({ name: 'Shared Updated Site', quota: 3, expectedUpdatedAt: site.updatedAt })
+    assert.equal(updated.status, 200)
+    const after = (await student.agent.get('/api/companies')).body.companies.find(c => c.id === site.id)
+    assert.equal(after.name, 'Shared Updated Site')
+    assert.equal(after.available, 3)
+    const stale = await coordinator.patch(`/api/companies/${site.id}`).send({ quota: 2, expectedUpdatedAt: '2000-01-01T00:00:00.000Z' })
+    assert.equal(stale.status, 409)
+    assert.equal((await student.agent.post(`/api/companies/${site.id}/reserve`)).status, 200)
+    const seenByCoordinator = (await coordinator.get('/api/companies')).body.companies.find(c => c.id === site.id)
+    assert.equal(seenByCoordinator.assignedCount, 1)
+    assert.equal(seenByCoordinator.available, 2)
+  })
+
   it('blocks students from assigning and handles the final slot under concurrency', async () => {
     const coordinator = await signedInCoordinator('capacity-race-coord@kld.edu.ph')
     const a = await signedInStudent('capacity-race-a@kld.edu.ph')

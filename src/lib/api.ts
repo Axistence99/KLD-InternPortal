@@ -143,6 +143,7 @@ export type ApiCompany = {
   assignedCount: number
   externalOccupied: number
   countsInconsistent: boolean
+  updatedAt: string
   available: number
   status: 'ACTIVE' | 'FULL' | 'INACTIVE'
 }
@@ -281,7 +282,7 @@ export const api = {
     if (query?.field && query.field !== 'all') params.set('field', query.field)
     if (query?.status && query.status !== 'all') params.set('status', query.status)
     const suffix = params.toString() ? `?${params}` : ''
-    return request<{ companies: ApiCompany[] }>(`/api/companies${suffix}`)
+    return request<{ companies: ApiCompany[] }>(`/api/companies${suffix}`, { cache: 'no-store' })
   },
 
   createCompany: (payload: {
@@ -295,7 +296,7 @@ export const api = {
 
   updateCompany: (id: string, payload: Partial<{
     name: string; address: string; contactPerson: string; field: string
-    quota: number; occupied: number; externalOccupied: number; status: 'ACTIVE' | 'FULL' | 'INACTIVE'
+    quota: number; occupied: number; externalOccupied: number; expectedUpdatedAt: string; status: 'ACTIVE' | 'FULL' | 'INACTIVE'
   }>) =>
     request<{ company: ApiCompany }>(`/api/companies/${id}`, {
       method: 'PATCH',

@@ -31,7 +31,7 @@ const EMPTY_FORM: FormState = { name: '', address: '', contactPerson: '', field:
  * now the save is real, so the table and the slot counts update.
  */
 export function CompaniesAdminPage() {
-  const { data, loading, error, reload } = useApi(() => api.companies(), [])
+  const { data, loading, error, reload } = useApi(() => api.companies(), [], { refreshIntervalMs: 15000 })
   const companies: ApiCompany[] = data?.companies ?? []
 
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -74,7 +74,7 @@ export function CompaniesAdminPage() {
     }
     const external = Number(form.occupied)
     try {
-      if (editing) await api.updateCompany(editing.id, { ...payload, externalOccupied: external })
+      if (editing) await api.updateCompany(editing.id, { ...payload, externalOccupied: external, expectedUpdatedAt: editing.updatedAt })
       else await api.createCompany({ ...payload, occupied: external })
       closeDialog()
       await reload()
@@ -112,7 +112,7 @@ export function CompaniesAdminPage() {
     {loading && <div className="empty-state" role="status">Loading partner companies…</div>}
     {error && <div className="success-banner" role="alert">
       <Icon name="x"/>
-      <div><b>Could not load companies</b><span>{error}</span></div>
+      <div><b>Could not refresh companies</b><span>{error} Displayed information may be out of date.</span></div>
       <button className="text-btn" onClick={() => void reload()}>Try again</button>
     </div>}
 

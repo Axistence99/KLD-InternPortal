@@ -19,6 +19,7 @@ function toClient(company, assignedCount = 0) {
     quota: company.quota,
     occupied: Math.max(company.occupied, assignedCount),
     assignedCount,
+    updatedAt: company.updatedAt,
     externalOccupied: Math.max(0, company.occupied - assignedCount),
     countsInconsistent: company.occupied < assignedCount,
     available: Math.max(0, company.quota - Math.max(company.occupied, assignedCount)),
@@ -50,6 +51,7 @@ companiesRouter.get('/', attachUser, requireAuth, async (req, res, next) => {
       filter.status = status
     }
 
+    res.set('Cache-Control', 'no-store')
     const companies = await Company.find(filter).sort({ name: 1 }).lean()
     const counts = await User.aggregate([
       { $match: { role: 'student', company: { $in: companies.map(company => company._id) } } },
@@ -95,7 +97,10 @@ companiesRouter.patch('/:id', attachUser, requireCoordinator, async (req, res, n
         company = await Company.findById(req.params.id).session(session)
         if (!company) throw Object.assign(new Error('Company not found'), { status: 404 })
         assignedCount = await User.countDocuments({ role: 'student', company: company._id }).session(session)
-        const { externalOccupied, occupied, ...fields } = parsed.data
+        const { externalOccupied, occupied, expectedUpdatedAt, ...fields } = parsed.data
+        if (expectedUpdatedAt && new Date(expectedUpdatedAt).getTime() !== company.updatedAt?.getTime()) {
+          throw Object.assign(new Error('This site was changed by someone else. Close and reopen Edit to review the latest values.'), { status: 409 })
+        }
         Object.assign(company, fields)
         if (externalOccupied !== undefined) company.occupied = assignedCount + externalOccupied
         else if (occupied !== undefined) company.occupied = occupied
