@@ -180,7 +180,7 @@ export function DocumentsGeneratorPage({ role, canIssue }: Props) {
     <div className="doc-generator">
       <section className="panel doc-preview-panel">
         <div className="panel-head">
-          <div><h2>Preview</h2><p>Every field resolved from the database</p></div>
+          <div><h2>Preview</h2><p>Review the document before continuing.</p></div>
         </div>
         <div className="paper official">
           {blocks.length

@@ -120,7 +120,7 @@ export function RequirementsPage({ preDeploymentDocuments, postOjtDocuments, onR
     if (!documentBeingReplaced || !replacementFileName || !replacementFile || uploading) return
     const id = (documentBeingReplaced as DocumentRecord & { id?: string }).id
     if (!id) {
-      setUploadError('This requirement has no database record yet.')
+      setUploadError('This requirement is not available yet. Please contact your coordinator.')
       return
     }
     setUploading(true)
@@ -151,7 +151,7 @@ export function RequirementsPage({ preDeploymentDocuments, postOjtDocuments, onR
    */
   const downloadDocument = async (document: DocumentRecord) => {
     if (!document.id) {
-      setUploadError('This requirement has no database record yet.')
+      setUploadError('This requirement is not available yet. Please contact your coordinator.')
       return
     }
     if (!document.hasFile) {

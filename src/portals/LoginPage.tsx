@@ -125,9 +125,7 @@ export function Login({
         {error && <div className="validation error" id="login-error" role="alert">{error}</div>}
 
         {serverMissing && <div className="validation" role="note" style={{ marginTop: 14 }}>
-          No API is answering on this address, so signing in cannot work here.
-          Start the server (<code>npm run demo</code> in <code>server/</code>) — see
-          MERN_SETUP.md.
+          The portal is temporarily unavailable. Please try again later or contact your coordinator.
         </div>}
 
         <div className="divider"><span>DEMO ACCESS</span></div>

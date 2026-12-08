@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Badge, Icon } from '../components/primitives'
+import { Icon } from '../components/primitives'
 import { PageHeading } from '../components/shared'
 import { api } from '../lib/api'
 import { toCsv, downloadTextFile } from '../lib/csv'
@@ -62,7 +62,7 @@ export function AuditLogsPage() {
         toCsv(['Timestamp', 'User', 'Action', 'Target', 'IP Address'], rows),
       )
     } catch {
-      setExportError('Could not export the audit log. Is the API running?')
+      setExportError('Could not export the activity report. Please try again.')
     } finally {
       setExporting(false)
     }
@@ -71,7 +71,7 @@ export function AuditLogsPage() {
   return <>
     <PageHeading
       title="Audit logs & reports"
-      sub="Activity trail written by the API on every recorded action."
+      sub="Review and export recorded activity."
       action={<button
         className="btn btn-outline"
         onClick={() => void exportReport()}
@@ -79,15 +79,6 @@ export function AuditLogsPage() {
         title="Download the rows currently shown as a CSV file"
       ><Icon name="download"/> {exporting ? 'Exporting…' : 'Export audit report'}</button>}
     />
-
-    <div className="compliance-note">
-      <Icon name="shield"/>
-      <div>
-        <b>Activity records come from the database</b>
-        <span>Each row is written by the API when an action happens. Retention periods and immutability are not yet enforced.</span>
-      </div>
-      <Badge tone="emerald">Live records</Badge>
-    </div>
 
     <div className="filterbar">
       <div className="searchbox">
