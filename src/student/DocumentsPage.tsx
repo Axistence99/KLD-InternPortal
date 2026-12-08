@@ -1,5 +1,4 @@
-import { INITIAL_LETTER_FIELDS, OFFICIAL_TEMPLATES, type LetterFields } from '../data/mockData'
-import { salutationFor } from '../lib/documentDisplay'
+import { OFFICIAL_TEMPLATES } from '../data/mockData'
 import { useState } from 'react'
 import { buildDocumentPdf } from '../lib/pdf'
 import { downloadTextFile } from '../lib/csv'
@@ -8,14 +7,6 @@ import type { CertificateStudent } from '../types'
 import type { ApiCertificate } from '../lib/api'
 import { Badge, Crest, Icon } from '../components/primitives'
 import { PageHeading } from '../components/shared'
-
-const LETTER_FIELD_LABELS: { key: keyof LetterFields; label: string }[] = [
-  { key: 'recipient', label: 'Recipient name' },
-  { key: 'position', label: 'Position / designation' },
-  { key: 'company', label: 'HTE company name' },
-  { key: 'address', label: 'Company address' },
-  { key: 'date', label: 'Target start date' },
-]
 
 /** The certificate artwork itself; used both on the student card and in the modal. */
 export function CertificateSheet({ student, dateIssued }: { student: CertificateStudent; dateIssued: string }) {
@@ -131,17 +122,12 @@ function downloadTemplate(name: string) {
   downloadTextFile(`${slug}.pdf`, pdf, 'application/pdf')
 }
 
-export function DocumentsPage({ certificate }: { certificate: ApiCertificate | null }) {
+export function DocumentsPage({ certificate, onOpenOfficialDocuments }: { certificate: ApiCertificate | null; onOpenOfficialDocuments: () => void }) {
   const certificateIssued = certificate !== null
-  const [letterFields, setLetterFields] = useState(INITIAL_LETTER_FIELDS)
   const [certificateOpen, setCertificateOpen] = useState(false)
 
-  const updateLetterField = (key: keyof LetterFields, value: string) => {
-    setLetterFields(current => ({ ...current, [key]: value }))
-  }
-
   return <>
-    <PageHeading title="Document templates & LOI" sub="Download institutional forms or create your personalized Letter of Intent."/>
+    <PageHeading title="Document templates" sub="Download institutional forms and access your certificate."/>
 
     <section className={`coc-student-card ${certificateIssued ? 'unlocked' : 'locked'}`}>
       <div className="coc-card-icon"><Icon name={certificateIssued ? 'shield' : 'clock'} size={23}/></div>
@@ -185,63 +171,10 @@ export function DocumentsPage({ certificate }: { certificate: ApiCertificate | n
         )}
       </section>
 
-      <section className="panel loi-panel">
-        <div className="panel-head">
-          <div>
-            <h2>Letter of Intent</h2>
-            <p>Edit the fields and review your live letter preview.</p>
-          </div>
-          <Badge tone="emerald">Live preview</Badge>
-        </div>
-        <div className="loi-split">
-          <div className="loi-form">
-            {LETTER_FIELD_LABELS.map(field =>
-              <label key={field.key}>
-                {field.label}
-                <input name={field.key} autoComplete="off" value={letterFields[field.key]} onChange={event => updateLetterField(field.key, event.target.value)}/>
-              </label>,
-            )}
-            <label>Body paragraph<textarea name="body" rows={6} value={letterFields.body} onChange={event => updateLetterField('body', event.target.value)}/></label>
-          </div>
-          <div>
-            <div className="paper">
-              <div className="letterhead">
-                <Crest/>
-                <div><b>KOLEHIYO NG LUNGSOD NG DASMARIÑAS</b><span>Student Industry Relations Office</span><small>Brgy. Burol Main, Dasmariñas City, Cavite</small></div>
-              </div>
-              <div className="gold-rule"/>
-              <div className="letter-body">
-                <p>{letterFields.date}</p>
-                <p><b>{letterFields.recipient}</b><br/>{letterFields.position}<br/>{letterFields.company}<br/>{letterFields.address}</p>
-                <p>Dear {salutationFor(letterFields.recipient)}:</p>
-                <p>{letterFields.body}</p>
-                <p>Respectfully yours,</p>
-                <p><b>MARIA CLARA SANTOS</b><br/>BS Psychology 4A</p>
-              </div>
-            </div>
-            <button
-              className="btn btn-primary btn-full"
-              onClick={() => {
-                // The PDF is built from exactly the fields in the preview, so the
-                // export cannot disagree with what the student just checked.
-                const pdf = buildDocumentPdf({
-                  heading: 'LETTER OF INTENT',
-                  body: [
-                    letterFields.date,
-                    `To: ${letterFields.recipient}, ${letterFields.position}, ${letterFields.company}, ${letterFields.address}`,
-                    `Dear ${salutationFor(letterFields.recipient)}:`,
-                    letterFields.body,
-                    'Respectfully yours,',
-                  ],
-                  placeAndDate: `Prepared ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}.`,
-                  signatory: 'MARIA CLARA SANTOS',
-                  signatoryTitle: 'BS Psychology 4A',
-                })
-                downloadTextFile('letter-of-intent.pdf', pdf, 'application/pdf')
-              }}
-            ><Icon name="download"/> Compile &amp; Download LOI PDF</button>
-          </div>
-        </div>
+      <section className="panel" style={{padding: '18px'}}>
+        <h2>Letter of Intent</h2>
+        <p>Create your Letter of Intent using the official format.</p>
+        <button className="btn btn-outline" onClick={onOpenOfficialDocuments}>Go to Official Documents</button>
       </section>
     </div>
 
