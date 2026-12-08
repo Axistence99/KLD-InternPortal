@@ -43,6 +43,27 @@ const BASE_URL =
  * the same number: checking locally gives the student an instant, accurate message
  * instead of a failed upload after the whole file has been sent.
  */
+// Only a non-secret role selector is stored per tab. Authentication tokens stay
+// in HttpOnly cookies. Fresh tabs start signed out, while refresh restores them.
+const TAB_SESSION_KEY = 'kld_tab_role'
+let memoryRole: 'student' | 'coordinator' | null = null
+function getTabRole(): 'student' | 'coordinator' | null {
+  try {
+    const value = sessionStorage.getItem(TAB_SESSION_KEY)
+    return value === 'student' || value === 'coordinator' ? value : null
+  } catch { return memoryRole }
+}
+function setTabRole(role: 'student' | 'coordinator' | null) {
+  memoryRole = role
+  try {
+    if (role) sessionStorage.setItem(TAB_SESSION_KEY, role)
+    else sessionStorage.removeItem(TAB_SESSION_KEY)
+  } catch { /* the in-memory fallback lasts until the tab reloads */ }
+}
+function sessionHeaders(): Record<string, string> {
+  return { 'X-KLD-Session': getTabRole() ?? 'anonymous' }
+}
+
 export const MAX_UPLOAD_BYTES = 3 * 1024 * 1024
 export const MAX_UPLOAD_MEGABYTES = 3
 
@@ -61,11 +82,12 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   try {
     response = await fetch(`${BASE_URL}${path}`, {
       credentials: 'include',
+      ...init,
       headers: {
         ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+        ...sessionHeaders(),
         ...init.headers,
       },
-      ...init,
     })
   } catch {
     // "Failed to fetch" tells the user nothing useful, so say which of the two
@@ -234,13 +256,19 @@ export type ApiActivityRow = {
 export const api = {
   health: () => request<{ ok: boolean; database: string }>('/api/health'),
 
-  login: (email: string, password: string) =>
-    request<{ user: SessionUser }>('/api/auth/login', {
+  login: async (email: string, password: string) => {
+    const result = await request<{ user: SessionUser }>('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify({ email, password }),
-    }),
+    })
+    setTabRole(result.user.role)
+    return result
+  },
 
-  logout: () => request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }),
+  logout: async () => {
+    try { return await request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }) }
+    finally { setTabRole(null) }
+  },
 
   me: () => request<{ user: SessionUser }>('/api/auth/me'),
 
@@ -296,6 +324,7 @@ export const api = {
   requirementFile: async (id: string): Promise<Blob> => {
     const response = await fetch(`${BASE_URL}/api/requirements/${id}/file`, {
       credentials: 'include',
+      headers: sessionHeaders(),
     })
     if (!response.ok) {
       const message = await response
@@ -329,6 +358,7 @@ export const api = {
     const suffix = search.toString() ? `?${search}` : ''
     const response = await fetch(`${BASE_URL}/api/documents/${kind}/pdf${suffix}`, {
       credentials: 'include',
+      headers: sessionHeaders(),
     })
     if (!response.ok) throw new ApiError(response.status, 'Could not render that document.')
     return response.blob()
@@ -349,6 +379,7 @@ export const api = {
   issuedDocumentFile: async (id: string): Promise<Blob> => {
     const response = await fetch(`${BASE_URL}/api/documents/${id}/file`, {
       credentials: 'include',
+      headers: sessionHeaders(),
     })
     if (!response.ok) throw new ApiError(response.status, 'Could not download that document.')
     return response.blob()
