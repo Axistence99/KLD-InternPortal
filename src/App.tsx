@@ -5,22 +5,6 @@ import { Login } from './portals/LoginPage'
 import { StudentPortal } from './student/StudentPortal'
 import type { DocumentRecord, ReviewDecision, Role } from './types'
 
-/**
- * Demo credentials created by `npm run seed` in `server/`. Using these instead of
- * faking a role in memory means the demo path exercises the same login endpoint,
- * the same bcrypt check and the same cookie as a real sign-in.
- */
-const DEMO_CREDENTIALS: Record<'student' | 'admin', { email: string; password: string }> = {
-  student: {
-    email: import.meta.env.VITE_DEMO_STUDENT_EMAIL ?? 'maria.santos@kld.edu.ph',
-    password: import.meta.env.VITE_DEMO_STUDENT_PASSWORD ?? 'Student#2025',
-  },
-  admin: {
-    email: import.meta.env.VITE_DEMO_COORDINATOR_EMAIL ?? 'coordinator@kld.edu.ph',
-    password: import.meta.env.VITE_DEMO_COORDINATOR_PASSWORD ?? 'Coordinator#2025',
-  },
-}
-
 /** Server requirement rows -> the shape the existing screens already render. */
 function toDocumentRecords(rows: ApiRequirement[]): DocumentRecord[] {
   return rows.map(row => ({
@@ -96,27 +80,6 @@ export default function App() {
     setRole(user.role === 'coordinator' ? 'admin' : 'student')
   }
 
-  /**
-   * The demo buttons sign in with the seeded accounts. If the coordinator account
-   * is missing (someone seeded a different email) the user gets the server's
-   * message rather than a silent failure.
-   */
-  const demoAccess = async (requested: Role) => {
-    const key = requested === 'admin' ? 'admin' : 'student'
-    const { email, password } = DEMO_CREDENTIALS[key]
-    setLoadError(null)
-    try {
-      const { user } = await api.login(email, password)
-      signIn(user)
-    } catch (error) {
-      setLoadError(
-        error instanceof ApiError
-          ? `${error.message} Please contact your coordinator for help.`
-          : 'Could not start the demo session',
-      )
-    }
-  }
-
   const signOut = async () => {
     await api.logout().catch(() => {})
     setSession({ status: 'anonymous' })
@@ -141,7 +104,7 @@ export default function App() {
   }
 
   if (session.status === 'anonymous' || role === 'login') {
-    return <Login onChangeRole={setRole} onDemoAccess={demoAccess} onSignedIn={signIn}/>
+    return <Login onSignedIn={signIn}/>
   }
 
   if (role === 'student') {
