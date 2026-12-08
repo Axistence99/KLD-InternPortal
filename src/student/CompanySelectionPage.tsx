@@ -56,7 +56,8 @@ export function CompanySelectionPage({ onReload }: { onReload?: () => void | Pro
       await reload()
       await onReload?.()
     } catch (caught) {
-      setReserveError(caught instanceof ApiError ? caught.message : 'Could not reserve this slot')
+      const message = caught instanceof ApiError ? caught.message : 'Could not reserve this slot'
+      setReserveError(message === 'Student already has a placement. Remove it before assigning another site.' ? 'You already chose a company' : message)
       if (caught instanceof ApiError && caught.status === 409) void reload()
     } finally {
       setReserving(false)
