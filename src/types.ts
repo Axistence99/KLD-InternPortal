@@ -36,6 +36,7 @@ export type DocumentRecord = {
   remarks?: string
   /** True when the stored bytes exist and can be downloaded again. */
   hasFile?: boolean
+  submittedAt?: string | null
 }
 
 export type CertificateStudent = {

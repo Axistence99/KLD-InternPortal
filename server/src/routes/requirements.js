@@ -128,16 +128,15 @@ requirementsRouter.post('/:id/upload', requireAuth, async (req, res, next) => {
      * formats this endpoint accepts, and PNG/JPEG are re-encoded by the browser
      * often enough that only the containers are checked.
      */
-    let storedFileId = requirement.fileId ?? null
+    if (requirement.fileId && !parsed.data.contentBase64) {
+      return res.status(400).json({ error: 'Choose a replacement file to upload.' })
+    }
+
+    let storedFileId = null
     if (parsed.data.contentBase64) {
       const bytes = Buffer.from(parsed.data.contentBase64, 'base64')
       const check = inspectUpload(bytes, parsed.data.file)
       if (!check.ok) return res.status(400).json({ error: check.error })
-
-      // Replacing a submission deletes the previous bytes rather than orphaning
-      // them; nothing else references a StoredFile.
-      if (requirement.fileId) await StoredFile.deleteOne({ _id: requirement.fileId }).catch(() => {})
-
       const stored = await StoredFile.create({
         student: req.user._id,
         filename: parsed.data.file,
@@ -148,26 +147,42 @@ requirementsRouter.post('/:id/upload', requireAuth, async (req, res, next) => {
       storedFileId = stored._id
     }
 
-    requirement.file = parsed.data.file
-    requirement.fileId = storedFileId
-    requirement.status = 'Pending Review'
-    // A resubmission clears the old rejection: leaving the remark attached to a
-    // document that is no longer rejected would confuse the student.
-    requirement.remarks = undefined
-    requirement.submittedAt = new Date()
-    requirement.reviewedBy = null
-    requirement.reviewedAt = null
-    await requirement.save()
+    // Replace the pointer atomically only if the submission has not changed
+    // since we read it. Never delete the old bytes before the new row is saved.
+    let updated
+    try {
+      updated = await Requirement.findOneAndUpdate(
+        { _id: requirement._id, student: req.user._id,
+          fileId: requirement.fileId ?? null, status: requirement.status,
+          submittedAt: requirement.submittedAt ?? null, reviewedAt: requirement.reviewedAt ?? null },
+        { $set: { file: parsed.data.file, fileId: storedFileId, status: 'Pending Review',
+          submittedAt: new Date(), reviewedBy: null, reviewedAt: null },
+          $unset: { remarks: 1 } },
+        { new: true, runValidators: true },
+      )
+    } catch (error) {
+      if (storedFileId) await StoredFile.deleteOne({ _id: storedFileId }).catch(() => {})
+      throw error
+    }
+    if (!updated) {
+      if (storedFileId) await StoredFile.deleteOne({ _id: storedFileId }).catch(() => {})
+      return res.status(409).json({ error: 'This requirement changed. Refresh the checklist and try again.' })
+    }
+    if (requirement.fileId) {
+      await StoredFile.deleteOne({ _id: requirement.fileId }).catch(error => console.error('[api] Old file cleanup failed:', error.message))
+    }
 
+    // Logging is best effort after the submission is saved; an audit failure must
+    // not make the client believe the replacement itself failed.
     await Activity.create({
       actor: req.user.name,
       actorId: req.user._id,
-      action: 'Uploaded a requirement',
+      action: requirement.file ? 'Replaced a requirement' : 'Uploaded a requirement',
       target: `${requirement.name} (${parsed.data.file})`,
       ipAddress: req.ip ?? '',
-    })
+    }).catch(error => console.error('[api] Upload activity logging failed:', error.message))
 
-    res.json({ requirement: toClient(requirement) })
+    res.json({ requirement: toClient(updated) })
   } catch (error) {
     next(error)
   }

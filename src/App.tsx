@@ -29,6 +29,7 @@ function toDocumentRecords(rows: ApiRequirement[]): DocumentRecord[] {
     name: row.name,
     file: row.file,
     hasFile: row.hasFile,
+    submittedAt: row.submittedAt,
     status: row.status,
     remarks: row.remarks ?? undefined,
   }))

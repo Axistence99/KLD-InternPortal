@@ -59,10 +59,12 @@ export function RequirementsPage({ preDeploymentDocuments, postOjtDocuments, onR
   const verifiedCount = documents.filter(document => document.status === 'Verified').length
 
   const closeReplacementDialog = () => {
+    if (uploading) return
     setDocumentBeingReplaced(null)
     setReplacementFileName('')
     setReplacementFile(null)
     setReplacementFileError('')
+    setUploadError('')
   }
   const replacementDialogRef = useDialog(closeReplacementDialog)
 
@@ -88,6 +90,7 @@ export function RequirementsPage({ preDeploymentDocuments, postOjtDocuments, onR
     }
     if (!ACCEPTED_UPLOAD_EXTENSIONS.some(extension => selectedFile.name.toLowerCase().endsWith(extension))) {
       setReplacementFileName('')
+      setReplacementFile(null)
       setReplacementFileError('Upload a PDF, PNG, or JPG file.')
       // Clear the input so choosing the same file again still triggers onChange.
       if (fileInputRef.current) fileInputRef.current.value = ''
@@ -95,6 +98,7 @@ export function RequirementsPage({ preDeploymentDocuments, postOjtDocuments, onR
     }
     if (selectedFile.size > MAX_UPLOAD_BYTES) {
       setReplacementFileName('')
+      setReplacementFile(null)
       setReplacementFileError(
         `That file is ${formatMegabytes(selectedFile.size)}. The limit is ${MAX_UPLOAD_MEGABYTES} MB.`,
       )
@@ -116,7 +120,7 @@ export function RequirementsPage({ preDeploymentDocuments, postOjtDocuments, onR
   const [uploading, setUploading] = useState(false)
 
   const submitReplacement = async () => {
-    if (!documentBeingReplaced || !replacementFileName || uploading) return
+    if (!documentBeingReplaced || !replacementFileName || !replacementFile || uploading) return
     const id = (documentBeingReplaced as DocumentRecord & { id?: string }).id
     if (!id) {
       setUploadError('This requirement has no database record yet.')
@@ -129,7 +133,10 @@ export function RequirementsPage({ preDeploymentDocuments, postOjtDocuments, onR
       // avoids adding a multipart parser. The server re-checks type and size.
       const contentBase64 = replacementFile ? await fileToBase64(replacementFile) : undefined
       await api.uploadRequirement(id, replacementFileName, contentBase64)
-      closeReplacementDialog()
+      setDocumentBeingReplaced(null)
+      setReplacementFileName('')
+      setReplacementFile(null)
+      setReplacementFileError('')
       await onReload()
     } catch (error) {
       setUploadError(error instanceof ApiError ? error.message : 'Upload failed')
@@ -204,7 +211,7 @@ export function RequirementsPage({ preDeploymentDocuments, postOjtDocuments, onR
                     onClick={() => void downloadDocument(document)}
                   >
                     <div>PDF</div>
-                    <span><b>{document.file}</b><small>{/* NOTE(review): fabricated date — submittedAt exists on the API row but is not mapped into DocumentRecord */}Uploaded May {18 + index}, 2025</small></span>
+                    <span><b>{document.file}</b><small>{document.submittedAt ? `Uploaded ${new Date(document.submittedAt).toLocaleDateString()}` : 'Uploaded file'}</small></span>
                   </button>
                 : <button
                     className="dropzone"
@@ -226,10 +233,10 @@ export function RequirementsPage({ preDeploymentDocuments, postOjtDocuments, onR
                 ? <button className="btn btn-small btn-primary" onClick={() => setDocumentBeingReplaced(document)}>Re-upload Clear File</button>
                 : document.file
                   ? <button
-                      className="icon-button"
-                      aria-label={`Download ${document.name}`}
-                      onClick={() => void downloadDocument(document)}
-                    ><Icon name="eye"/></button>
+                      className="btn btn-small btn-outline"
+                      aria-label={`Change file for ${document.name}`}
+                      onClick={() => setDocumentBeingReplaced(document)}
+                    ><Icon name="upload" size={14}/> Change file</button>
                   : <button
                       className="btn btn-small btn-outline"
                       aria-label={`Upload ${document.name}`}
@@ -257,14 +264,15 @@ export function RequirementsPage({ preDeploymentDocuments, postOjtDocuments, onR
     {documentBeingReplaced && <div className="modal-wrap">
       <div className="modal-backdrop" onClick={closeReplacementDialog}/>
       <div className="modal replacement-modal" role="dialog" aria-modal="true" aria-labelledby="replacement-title" ref={replacementDialogRef}>
-        <button className="modal-x" onClick={closeReplacementDialog} aria-label="Close dialog"><Icon name="x"/></button>
+        <button className="modal-x" disabled={uploading} onClick={closeReplacementDialog} aria-label="Close dialog"><Icon name="x"/></button>
         <div className="modal-icon"><Icon name="upload"/></div>
-        <span className="eyebrow">{documentBeingReplaced.status === 'Rejected' ? 'REPLACE REJECTED FILE' : 'SUBMIT REQUIREMENT'}</span>
-        <h2 id="replacement-title">{documentBeingReplaced.status === 'Rejected' ? 'Upload a clearer document' : 'Upload your document'}</h2>
+        <span className="eyebrow">{documentBeingReplaced.file ? 'CHANGE ATTACHED FILE' : 'SUBMIT REQUIREMENT'}</span>
+        <h2 id="replacement-title">{documentBeingReplaced.file ? 'Change your attached file' : 'Upload your document'}</h2>
         <p>
-          {documentBeingReplaced.status === 'Rejected' ? 'Replace ' : 'Attach '}
+          {documentBeingReplaced.file ? 'Replace the file for ' : 'Attach '}
           <b>{documentBeingReplaced.name}</b>. The file will be sent to the coordinator queue for review.
         </p>
+        {documentBeingReplaced.file && <p>Current file: <b>{documentBeingReplaced.file}</b>. Submitting a replacement removes the current attachment and resets its status to Pending Review, including previously verified files.</p>}
         <label className={`replacement-drop ${replacementFileName ? 'has-file' : ''}`}>
           <input ref={fileInputRef} type="file" accept={ACCEPTED_UPLOAD_EXTENSIONS.join(',')} onChange={handleReplacementFileChosen}/>
           <Icon name={replacementFileName ? 'check' : 'upload'} size={25}/>
@@ -277,10 +285,10 @@ export function RequirementsPage({ preDeploymentDocuments, postOjtDocuments, onR
         </label>
         {replacementFileError && <p className="validation error" role="alert" style={{ color: '#c43d4d', fontSize: '11px', marginTop: '8px' }}>{replacementFileError}</p>}
         <div className="modal-actions">
-          <button className="btn btn-outline" onClick={closeReplacementDialog}>Cancel</button>
+          <button className="btn btn-outline" disabled={uploading} onClick={closeReplacementDialog}>Cancel</button>
           {uploadError && <div className="validation error" role="alert">{uploadError}</div>}
           <button className="btn btn-primary" disabled={!replacementFileName || uploading} onClick={() => void submitReplacement()}>
-            {uploading ? 'Submitting…' : 'Submit for Review'}
+            {uploading ? 'Submitting…' : documentBeingReplaced.file ? 'Replace and Submit' : 'Submit for Review'}
           </button>
         </div>
       </div>
