@@ -1,29 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Icon } from '../components/primitives'
-import { RoleSwitcher } from '../components/RoleSwitcher'
 import { api, ApiError, type SessionUser } from '../lib/api'
-import type { Role } from '../types'
 
-/**
- * Sign-in screen.
- *
- * This now performs real authentication against the Express API: the email and
- * password are posted to `/api/auth/login`, which checks a bcrypt hash and sets
- * an httpOnly session cookie. The demo buttons remain, because this is still a
- * school project that has to be demonstrable, but they call `onDemoAccess` which
- * signs in with the seeded demo accounts rather than faking a role in memory.
- *
- * Deliberately minimal — one centred card over the campus photograph.
- */
-export function Login({
-  onChangeRole,
-  onDemoAccess,
-  onSignedIn,
-}: {
-  onChangeRole: (role: Role) => void
-  onDemoAccess: (role: Role) => void | Promise<void>
-  onSignedIn: (user: SessionUser) => void
-}) {
+/** Sign-in screen for student and coordinator accounts. */
+export function Login({ onSignedIn }: { onSignedIn: (user: SessionUser) => void }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [passwordVisible, setPasswordVisible] = useState(false)
@@ -64,7 +44,6 @@ export function Login({
   }
 
   return <div className="login-shell bg-[#f3f0e8] selection:bg-amber-200">
-    <RoleSwitcher role="login" onChangeRole={onChangeRole}/>
 
     <main className="login-form-side">
       <form className="login-card" onSubmit={submit} noValidate>
@@ -128,11 +107,6 @@ export function Login({
           The portal is temporarily unavailable. Please try again later or contact your coordinator.
         </div>}
 
-        <div className="divider"><span>DEMO ACCESS</span></div>
-        <div className="quick-buttons">
-          <button type="button" onClick={() => void onDemoAccess('student')}><Icon name="users"/><span><b>Student</b></span></button>
-          <button type="button" onClick={() => void onDemoAccess('admin')}><Icon name="briefcase"/><span><b>Coordinator</b></span></button>
-        </div>
       </form>
     </main>
   </div>
