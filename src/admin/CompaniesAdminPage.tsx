@@ -145,7 +145,6 @@ export function CompaniesAdminPage() {
       <div className="modal-backdrop" onClick={closeDialog}/>
       <div className="modal" role="dialog" aria-modal="true" aria-labelledby="company-title" ref={dialogRef}>
         <button className="modal-x" onClick={closeDialog} aria-label="Close dialog"><Icon name="x"/></button>
-        <span className="eyebrow">PARTNER MANAGEMENT</span>
         <h2 id="company-title">{editing ? `Edit ${editing.name}` : 'Add partner company'}</h2>
         <div className="modal-form">
           <label>Company name
@@ -208,7 +207,7 @@ function SiteRoster({ company, onClose, onChanged }: { company: ApiCompany; onCl
     <div className="modal-backdrop" onClick={busy ? undefined : onClose}/>
     <div className="modal" role="dialog" aria-modal="true" aria-labelledby="roster-title" ref={dialogRef}>
       <button className="modal-x" disabled={busy} onClick={onClose} aria-label="Close"><Icon name="x"/></button>
-      <span className="eyebrow">SITE ASSIGNMENTS</span><h2 id="roster-title">{company.name}</h2>
+      <h2 id="roster-title">{company.name}</h2>
       <p>Portal assignments and student reservations count toward the site limit. External students are set in Edit.</p>
       {(roster.loading || students.loading) && <p role="status">Loading students…</p>}
       {(roster.error || students.error || message) && <p role="alert" className="validation error">{message || roster.error || students.error}</p>}

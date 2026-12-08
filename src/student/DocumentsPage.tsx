@@ -72,7 +72,6 @@ export function CertificateModal({ student, issued, onIssue, onClose }: {
     <div className="certificate-modal" role="dialog" aria-modal="true" aria-labelledby="cert-title" ref={dialogRef}>
       <div className="certificate-toolbar">
         <div>
-          <span className="eyebrow">CERTIFICATE PREVIEW</span>
           <b id="cert-title">{issued ? 'Official issued certificate' : 'Review before issuance'}</b>
         </div>
         <div>
@@ -149,7 +148,6 @@ export function DocumentsPage({ certificateIssued }: { certificateIssued: boolea
     <section className={`coc-student-card ${certificateIssued ? 'unlocked' : 'locked'}`}>
       <div className="coc-card-icon"><Icon name={certificateIssued ? 'shield' : 'clock'} size={23}/></div>
       <div className="coc-card-copy">
-        <span className="eyebrow">OFFICIAL CERTIFICATE</span>
         <h2>Certificate of Completion</h2>
         {certificateIssued
           ? <p>Your official certificate has been issued and is ready to preview or download.</p>
@@ -172,7 +170,6 @@ export function DocumentsPage({ certificateIssued }: { certificateIssued: boolea
       <section className="panel template-panel">
         <div className="panel-head">
           <div>
-            <span className="eyebrow">OFFICIAL TEMPLATES</span>
             <h2>Pre-formatted documents</h2>
             <p>Download, print, and collect required signatures.</p>
           </div>
@@ -194,7 +191,6 @@ export function DocumentsPage({ certificateIssued }: { certificateIssued: boolea
       <section className="panel loi-panel">
         <div className="panel-head">
           <div>
-            <span className="eyebrow">INTERACTIVE BUILDER</span>
             <h2>Letter of Intent</h2>
             <p>Edit the fields and review your live letter preview.</p>
           </div>

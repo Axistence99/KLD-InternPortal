@@ -147,7 +147,6 @@ export function CompanySelectionPage({ onReload }: { onReload?: () => void | Pro
       <div className="modal" role="dialog" aria-modal="true" aria-labelledby="reserve-title" ref={reservationDialogRef}>
         <button className="modal-x" onClick={closeReservationDialog} aria-label="Close dialog"><Icon name="x"/></button>
         <div className="modal-icon"><Icon name="building"/></div>
-        <span className="eyebrow">CONFIRM PLACEMENT</span>
         <h2 id="reserve-title">Reserve your slot?</h2>
         <p>You are selecting <b>{companyToReserve.name}</b> for your 400-hour practicum.</p>
         <div className="modal-summary">
