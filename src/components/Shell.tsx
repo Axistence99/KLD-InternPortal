@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { ADMIN_NAV, STUDENT_NAV } from '../data/mockData'
 import type { PortalRole, Role } from '../types'
-import { Badge, Crest, Icon } from './primitives'
+import { Badge, Icon } from './primitives'
 
 const WORKSPACE_COPY: Record<PortalRole, {
   navLabel: string
@@ -88,8 +88,7 @@ export function Shell({
   return <div className="app-shell bg-[#f3f0e8] selection:bg-amber-200">
     <aside className={drawerOpen ? 'sidebar open' : 'sidebar'}>
       <div className="sidebar-brand">
-        <Crest/>
-        <div><b>KLD</b><span>Intern Portal</span></div>
+        <img className="sidebar-logo" src={`${import.meta.env.BASE_URL}kld-seal.png`} alt="Kolehiyo ng Lungsod ng Dasmariñas logo"/>
         <button className="mobile-close" onClick={() => setDrawerOpen(false)} aria-label="Close navigation"><Icon name="x"/></button>
       </div>
       <div className="nav-label">{copy.navLabel}</div>
