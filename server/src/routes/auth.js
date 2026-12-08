@@ -99,7 +99,7 @@ authRouter.post('/register', registerLimiter, async (req, res, next) => {
       ipAddress: req.ip ?? '',
     })
 
-    setSessionCookie(res, signToken(user))
+    setSessionCookie(req, res, signToken(user), user.role)
     res.status(201).json({ user: publicUser(user) })
   } catch (error) {
     next(error)
@@ -134,7 +134,7 @@ authRouter.post('/login', loginLimiter, async (req, res, next) => {
       ipAddress: req.ip ?? '',
     })
 
-    setSessionCookie(res, signToken(user))
+    setSessionCookie(req, res, signToken(user), user.role)
     res.json({ user: publicUser(user) })
   } catch (error) {
     next(error)
@@ -142,7 +142,7 @@ authRouter.post('/login', loginLimiter, async (req, res, next) => {
 })
 
 authRouter.post('/logout', (req, res) => {
-  clearSessionCookie(res)
+  clearSessionCookie(req, res)
   res.json({ ok: true })
 })
 

@@ -123,6 +123,27 @@ describe('auth', () => {
     assert.equal((await agent.get('/api/auth/me')).status, 401)
   })
 
+  it('keeps student and coordinator sessions separate within one browser cookie jar', async () => {
+    await signedInCoordinator('two-tabs-coordinator@kld.edu.ph')
+    const browser = request.agent(app)
+    const student = await browser.post('/api/auth/register').set('X-KLD-Session', 'anonymous')
+      .send({ name: 'Two Tabs Student', email: 'two-tabs-student@kld.edu.ph', password: 'password123' })
+    assert.equal(student.status, 201)
+    const coordinator = await browser.post('/api/auth/login').set('X-KLD-Session', 'anonymous')
+      .send({ email: 'two-tabs-coordinator@kld.edu.ph', password: 'password123' })
+    assert.equal(coordinator.status, 200)
+    const studentMe = await browser.get('/api/auth/me').set('X-KLD-Session', 'student')
+    const coordinatorMe = await browser.get('/api/auth/me').set('X-KLD-Session', 'coordinator')
+    assert.equal(studentMe.body.user.email, 'two-tabs-student@kld.edu.ph')
+    assert.equal(coordinatorMe.body.user.email, 'two-tabs-coordinator@kld.edu.ph')
+    assert.equal((await browser.get('/api/auth/me').set('X-KLD-Session', 'anonymous')).status, 401)
+    assert.equal((await browser.get('/api/requirements/queue').set('X-KLD-Session', 'student')).status, 403)
+    assert.equal((await browser.get('/api/requirements/queue').set('X-KLD-Session', 'coordinator')).status, 200)
+    await browser.post('/api/auth/logout').set('X-KLD-Session', 'student')
+    assert.equal((await browser.get('/api/auth/me').set('X-KLD-Session', 'student')).status, 401)
+    assert.equal((await browser.get('/api/auth/me').set('X-KLD-Session', 'coordinator')).status, 200)
+  })
+
   it('refuses protected routes when anonymous', async () => {
     assert.equal((await request(app).get('/api/companies')).status, 401)
     assert.equal((await request(app).get('/api/requirements')).status, 401)
