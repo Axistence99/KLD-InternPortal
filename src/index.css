@@ -948,3 +948,5 @@ button:disabled{
 .sidebar-logo{display:block;width:52px;height:52px;object-fit:contain;flex:none}
 
 .sidebar-profile .profile-avatar{border-radius:50%;object-fit:cover;background:#fff}
+
+.company-refresh{width:40px;min-height:40px;flex:none;display:grid;place-items:center;border:1px solid var(--border);border-radius:6px;background:#fff;color:var(--green);cursor:pointer}.company-refresh:hover{background:#edf7f0}.company-refresh:focus-visible{outline:2px solid var(--green);outline-offset:2px}
