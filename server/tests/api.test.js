@@ -272,7 +272,9 @@ describe('slot reservation', () => {
     await makeCompany({ name: 'Slot Co B' })
     const { agent } = await signedInStudent('double@kld.edu.ph')
     assert.equal((await agent.post(`/api/companies/${a._id}/reserve`)).status, 200)
-    assert.equal((await agent.post(`/api/companies/${a._id}/reserve`)).status, 409)
+    const duplicate = await agent.post(`/api/companies/${a._id}/reserve`)
+    assert.equal(duplicate.status, 409)
+    assert.equal(duplicate.body.error, 'You already chose a company')
   })
 
   it('refuses when no slots are left', async () => {

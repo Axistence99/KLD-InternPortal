@@ -119,7 +119,7 @@ companiesRouter.patch('/:id', attachUser, requireCoordinator, async (req, res, n
 /** All capacity and roster writes run in a transaction so the count and the
  * student assignment cannot diverge on a failed or concurrent request. MongoDB
  * must be a replica set (including Atlas) or sharded cluster. */
-async function changeAssignment({ companyId, studentId, remove }) {
+async function changeAssignment({ companyId, studentId, remove, selfReservation = false }) {
   if (!mongoose.isValidObjectId(companyId) || !mongoose.isValidObjectId(studentId)) {
     throw Object.assign(new Error('Invalid company or student id'), { status: 400 })
   }
@@ -140,7 +140,7 @@ async function changeAssignment({ companyId, studentId, remove }) {
         company.occupied -= 1
         count -= 1
       } else {
-        if (student.company) throw Object.assign(new Error('Student already has a placement. Remove it before assigning another site.'), { status: 409 })
+        if (student.company) throw Object.assign(new Error(selfReservation ? 'You already chose a company' : 'Student already has a placement. Remove it before assigning another site.'), { status: 409 })
         if (company.status === 'INACTIVE') throw Object.assign(new Error('This site is inactive.'), { status: 409 })
         if (company.occupied >= company.quota) throw Object.assign(new Error('No slots left at this company'), { status: 409 })
         student.company = company._id
@@ -158,7 +158,7 @@ async function changeAssignment({ companyId, studentId, remove }) {
 companiesRouter.post('/:id/reserve', attachUser, requireAuth, async (req, res, next) => {
   try {
     if (req.user.role !== 'student') return res.status(403).json({ error: 'Only students reserve slots' })
-    const { company, count } = await changeAssignment({ companyId: req.params.id, studentId: req.user._id, remove: false })
+    const { company, count } = await changeAssignment({ companyId: req.params.id, studentId: req.user._id, remove: false, selfReservation: true })
     await Activity.create({ actor: req.user.name, actorId: req.user._id, action: 'Reserved a practicum slot', target: company.name, ipAddress: req.ip ?? '' }).catch(error => console.error('[api] Activity logging failed:', error.message))
     res.json({ company: toClient(company, count) })
   } catch (error) { next(error) }
