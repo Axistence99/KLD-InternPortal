@@ -2,7 +2,6 @@ import { useState, type ReactNode } from 'react'
 import { ADMIN_NAV, STUDENT_NAV } from '../data/mockData'
 import type { PortalRole, Role } from '../types'
 import { Badge, Crest, Icon } from './primitives'
-import { RoleSwitcher } from './RoleSwitcher'
 
 const WORKSPACE_COPY: Record<PortalRole, {
   navLabel: string
@@ -39,10 +38,10 @@ const NOTIFICATIONS = [
 /**
  * Application chrome shared by both portals: navigation rail (a horizontal rail
  * at >=801px, an off-canvas drawer below), breadcrumb, notification menu and
- * role switcher. Page bodies are passed as children.
+ * account controls. Page bodies are passed as children.
  */
 export function Shell({
-  role, onChangeRole, onSignOut, activePage, onChangePage, user, pendingReviews, children,
+  role, onSignOut, activePage, onChangePage, user, pendingReviews, children,
 }: {
   role: PortalRole
   onChangeRole: (role: Role) => void
@@ -147,7 +146,6 @@ export function Shell({
               )}
             </div>}
           </div>
-          {role !== 'student' && <RoleSwitcher role={role} onChangeRole={onChangeRole}/>}
         </div>
       </header>
       <div className="content">{children}</div>
