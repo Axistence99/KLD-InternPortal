@@ -954,3 +954,5 @@ button:disabled{
 .deployment-status-select{min-height:38px;border:1px solid var(--border);border-radius:6px;background:#fff;color:#173b2c;padding:6px 9px;font:inherit;max-width:100%}.deployment-status-select:focus-visible{outline:2px solid var(--green);outline-offset:2px}
 
 .student-document-templates{margin-bottom:24px}
+
+.hours-modal-form{grid-template-columns:1fr}.hours-modal-form label{margin-bottom:0}.hours-modal input:focus{outline:2px solid var(--green);outline-offset:2px}
