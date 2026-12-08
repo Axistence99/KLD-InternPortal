@@ -7,7 +7,6 @@ const WORKSPACE_COPY: Record<PortalRole, {
   navLabel: string
   navAriaLabel: string
   crumbLabel: string
-  avatarInitials: string
   profileName: string
   profileDetail: string
 }> = {
@@ -15,7 +14,6 @@ const WORKSPACE_COPY: Record<PortalRole, {
     navLabel: 'STUDENT WORKSPACE',
     navAriaLabel: 'Student workspace',
     crumbLabel: 'STUDENT DESK',
-    avatarInitials: 'MS',
     profileName: 'Maria Clara Santos',
     profileDetail: '2024-00142',
   },
@@ -23,7 +21,6 @@ const WORKSPACE_COPY: Record<PortalRole, {
     navLabel: 'COORDINATOR WORKSPACE',
     navAriaLabel: 'Coordinator workspace',
     crumbLabel: 'COORDINATOR DESK',
-    avatarInitials: 'MD',
     profileName: 'Mark Joven S. Dumas',
     profileDetail: 'OJT Coordinator',
   },
@@ -69,10 +66,6 @@ export function Shell({
     label === 'Verification Queue' ? pendingReviews : undefined
   const copy = WORKSPACE_COPY[role]
 
-  /** Initials from the account name, e.g. "Maria Clara Santos" -> "MS". */
-  const initials = user?.name
-    ? user.name.trim().split(/\s+/).filter(Boolean).map(part => part[0]).slice(0, 2).join('').toUpperCase()
-    : copy.avatarInitials
   const profileName = user?.name ?? copy.profileName
   const profileDetail = (user?.studentId ?? null) || copy.profileDetail
   const activeItem = navItems[activePage]
@@ -109,7 +102,7 @@ export function Shell({
       {/* The real signed-in account, falling back to the placeholder only when
           a caller did not pass one (which no portal does any more). */}
       <div className="sidebar-profile">
-        <div className="avatar">{initials}</div>
+        <img className="avatar profile-avatar" src={`${import.meta.env.BASE_URL}default-profile.png`} alt="Profile"/>
         <div><b>{profileName}</b><span>{profileDetail}</span></div>
         <button
           className="icon-button signout-button"
