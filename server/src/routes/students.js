@@ -1,4 +1,5 @@
 import { Router } from 'express'
+import mongoose from 'mongoose'
 import { requireAuth, requireCoordinator } from '../auth.js'
 import { Certificate, Requirement, User } from '../models.js'
 
@@ -77,11 +78,31 @@ studentsRouter.get('/', requireCoordinator, async (_req, res, next) => {
           field: student.field ?? '',
           verifiedRequirements: verified,
           requiredRequirements: total,
+          deploymentStatus: student.deploymentStatus ?? null,
           completedHours: student.completedHours,
           requiredHours: student.requiredHours,
         }
       }),
     })
+  } catch (error) {
+    next(error)
+  }
+})
+
+/** A coordinator can set the tracker status without changing practicum hours. */
+studentsRouter.patch('/:id/deployment-status', requireCoordinator, async (req, res, next) => {
+  try {
+    const { status } = req.body ?? {}
+    if (!mongoose.isValidObjectId(req.params.id) || !['Pre-deployment', 'Deployed', 'Completed'].includes(status)) {
+      return res.status(400).json({ error: 'Choose a valid student and deployment status.' })
+    }
+    const student = await User.findOneAndUpdate(
+      { _id: req.params.id, role: 'student' },
+      { $set: { deploymentStatus: status } },
+      { new: true, runValidators: true },
+    ).lean()
+    if (!student) return res.status(404).json({ error: 'Student not found.' })
+    res.json({ status: student.deploymentStatus })
   } catch (error) {
     next(error)
   }

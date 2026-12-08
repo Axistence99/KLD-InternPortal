@@ -950,3 +950,5 @@ button:disabled{
 .sidebar-profile .profile-avatar{border-radius:50%;object-fit:cover;background:#fff}
 
 .company-refresh{width:40px;min-height:40px;flex:none;display:grid;place-items:center;border:1px solid var(--border);border-radius:6px;background:#fff;color:var(--green);cursor:pointer}.company-refresh:hover{background:#edf7f0}.company-refresh:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+
+.deployment-status-select{min-height:38px;border:1px solid var(--border);border-radius:6px;background:#fff;color:#173b2c;padding:6px 9px;font:inherit;max-width:100%}.deployment-status-select:focus-visible{outline:2px solid var(--green);outline-offset:2px}
