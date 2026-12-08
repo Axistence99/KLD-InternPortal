@@ -33,8 +33,8 @@ export function StudentPortal({
   onReload: () => void | Promise<void>
   student: { name: string; studentId: string | null; completedHours: number; requiredHours: number }
 }) {
-  // Opens on the requirement checklist, matching the previous behaviour.
-  const [activePage, setActivePage] = useState<number>(StudentPage.Requirements)
+  // Open the student workspace on company and slot selection.
+  const [activePage, setActivePage] = useState<number>(StudentPage.CompanySelection)
 
   return <Shell
     role="student"
