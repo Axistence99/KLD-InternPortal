@@ -11,8 +11,7 @@ import { RequirementsPage } from './RequirementsPage'
 const StudentPage = {
   CompanySelection: 0,
   Documents: 1,
-  OfficialDocuments: 2,
-  Requirements: 3,
+  Requirements: 2,
 } as const
 
 /**
@@ -46,10 +45,10 @@ export function StudentPortal({
     user={student}
   >
     {activePage === StudentPage.CompanySelection && <CompanySelectionPage onReload={onReload}/>}
-    {activePage === StudentPage.Documents && <DocumentsPage certificate={certificate} onOpenOfficialDocuments={() => setActivePage(StudentPage.OfficialDocuments)}/>}
-    {activePage === StudentPage.OfficialDocuments && (
+    {activePage === StudentPage.Documents && <>
+      <DocumentsPage certificate={certificate}/>
       <DocumentsGeneratorPage role="student" canIssue={false}/>
-    )}
+    </>}
     {activePage === StudentPage.Requirements && (
       <RequirementsPage
         preDeploymentDocuments={preDeploymentDocuments}

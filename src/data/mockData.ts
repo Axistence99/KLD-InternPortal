@@ -21,9 +21,7 @@ export const REQUIRED_PRACTICUM_HOURS = 400
 
 export const STUDENT_NAV: NavItem[] = [
   { label: 'Company & Slots', icon: 'building' },
-  { label: 'Documents & LOI', icon: 'file' },
-  // The four institutional forms, rendered from this student's own record.
-  { label: 'Official Documents', icon: 'file' },
+  { label: 'Documents', icon: 'file' },
   { label: 'Requirements', icon: 'upload' },
 ]
 

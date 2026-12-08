@@ -122,12 +122,12 @@ function downloadTemplate(name: string) {
   downloadTextFile(`${slug}.pdf`, pdf, 'application/pdf')
 }
 
-export function DocumentsPage({ certificate, onOpenOfficialDocuments }: { certificate: ApiCertificate | null; onOpenOfficialDocuments: () => void }) {
+export function DocumentsPage({ certificate }: { certificate: ApiCertificate | null }) {
   const certificateIssued = certificate !== null
   const [certificateOpen, setCertificateOpen] = useState(false)
 
   return <>
-    <PageHeading title="Document templates" sub="Download institutional forms and access your certificate."/>
+    <PageHeading title="Documents" sub="Access your certificate, institutional forms, and Letter of Intent."/>
 
     <section className={`coc-student-card ${certificateIssued ? 'unlocked' : 'locked'}`}>
       <div className="coc-card-icon"><Icon name={certificateIssued ? 'shield' : 'clock'} size={23}/></div>
@@ -150,7 +150,7 @@ export function DocumentsPage({ certificate, onOpenOfficialDocuments }: { certif
       </div>
     </section>
 
-    <div className="doc-layout">
+    <div className="student-document-templates">
       <section className="panel template-panel">
         <div className="panel-head">
           <div>
@@ -171,11 +171,7 @@ export function DocumentsPage({ certificate, onOpenOfficialDocuments }: { certif
         )}
       </section>
 
-      <section className="panel" style={{padding: '18px'}}>
-        <h2>Letter of Intent</h2>
-        <p>Create your Letter of Intent using the official format.</p>
-        <button className="btn btn-outline" onClick={onOpenOfficialDocuments}>Go to Official Documents</button>
-      </section>
+
     </div>
 
     {certificateOpen && certificate && <CertificateModal student={{ name: certificate.studentName, id: certificate.studentId, company: certificate.company, field: certificate.field, completed: certificate.completed }} issued issuedAt={certificate.issuedAt} onClose={() => setCertificateOpen(false)}/>}
